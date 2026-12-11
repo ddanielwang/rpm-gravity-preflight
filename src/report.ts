@@ -15,6 +15,57 @@ import type {
   SingleConfig,
 } from './types'
 
+export interface ExperimentStrategyJson {
+  strategy_id: string
+  source: 'current' | 'preset' | 'literature'
+  preset_id: string | null
+  mode: 'single' | 'dual'
+  name: string
+  is_current: boolean
+  omega_outer_deg_s: number
+  omega_outer_rad_s: number
+  omega_inner_deg_s: number
+  omega_inner_rad_s: number
+  ratio_gamma: number | null
+  single_target_angle_deg: number | null
+  duration_s: number
+  dt_s: number
+  eccentricity_mm: number
+  eccentricity_cm: number
+  neighborhood_deg: number
+  taSMG_g: number
+  taSMG_mg: number
+  taSMG_scientific: string
+  coverage_pct: number
+  peak_mean: number
+  max_dwell_s: number
+  centrifuge_g: number
+  centrifuge_mg: number
+  classification_code: 'micro' | 'hypo' | 'risk'
+  classification_label: string
+  sample_count: number
+  sample_cap_engaged: boolean
+}
+
+export interface ExperimentReportExtension {
+  schema: 'rpm-gravity-preflight-experiment-report/1.0'
+  generatedAt: string
+  assumptions: string[]
+  reference: string
+  baseline_note: string
+  literature_note: string
+  single_axis_note: string
+  class_note: string
+  footer: string
+  classification_legend: Array<{
+    code: 'micro' | 'hypo' | 'risk'
+    label: string
+    note: string
+  }>
+  strategies: ExperimentStrategyJson[]
+  recommendations: string[]
+}
+
 interface ReportInput {
   global: GlobalConfig
   singleConfig: SingleConfig
@@ -23,6 +74,7 @@ interface ReportInput {
   dual: SimulationData
   currentTime: number
   liveStats: { single: LiveStats; dual: LiveStats }
+  experimentReport?: ExperimentReportExtension
 }
 
 export interface RpmReport {
@@ -112,6 +164,7 @@ export interface RpmReport {
   }>
   summary: string[]
   note: string
+  experimentReport?: ExperimentReportExtension
 }
 
 function warningList(
@@ -269,6 +322,7 @@ export function createReport(input: ReportInput, i18n: I18nValue): RpmReport {
     warnings,
     summary,
     note: t('report.footer'),
+    experimentReport: input.experimentReport,
   }
 }
 
@@ -278,10 +332,12 @@ export function reportToJson(report: RpmReport, i18n: I18nValue): string {
       ...report,
       _localizationNote: i18n.t('report.jsonNote'),
     },
-    (_key, value) =>
-      typeof value === 'number' && Number.isFinite(value)
-        ? Number(value.toFixed(6))
-        : value,
+    (_key, value) => {
+      if (typeof value !== 'number' || !Number.isFinite(value)) return value
+      const abs = Math.abs(value)
+      if (abs !== 0 && abs < 1e-4) return Number(value.toPrecision(7))
+      return Number(value.toFixed(6))
+    },
     2,
   )
 }
@@ -377,7 +433,7 @@ export function downloadText(filename: string, text: string, mime: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function reportFilename(base: string, extension: 'json' | 'txt', locale: string): string {
+export function reportFilename(base: string, extension: string, locale: string): string {
   const now = new Date()
   const pad = (value: number) => String(value).padStart(2, '0')
   const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`

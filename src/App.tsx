@@ -22,12 +22,12 @@ import type {
   StageMode,
   ViewPreset,
 } from './types'
-import { createReport, downloadText, reportFilename, reportToJson, reportToText } from './report'
 import { Header } from './components/Header'
 import { ControlPanel } from './components/ControlPanel'
 import { Stage } from './components/Stage'
 import { AnalysisPanel } from './components/AnalysisPanel'
 import { CoordinateModal } from './components/CoordinateModal'
+import { ExperimentReportModal } from './components/ExperimentReportModal'
 import { Icon } from './components/Icon'
 
 interface SimulationBundle {
@@ -46,8 +46,7 @@ interface ToastMessage {
 }
 
 export default function App() {
-  const i18n = useI18n()
-  const { t, num, locale } = i18n
+  const { t, num } = useI18n()
 
   const [globalCfg, setGlobalCfg] = useState<GlobalConfig>({ ...DEFAULT_GLOBAL })
   const [singleCfg, setSingleCfg] = useState<SingleConfig>({ ...DEFAULT_SINGLE })
@@ -63,6 +62,7 @@ export default function App() {
   const [layers, setLayers] = useState<LayerState>(INITIAL_LAYERS)
   const [liveStats, setLiveStats] = useState({ single: ZERO_STATS, dual: ZERO_STATS })
   const [guideOpen, setGuideOpen] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
   const [toast, setToast] = useState<ToastMessage | null>(null)
 
   const timeRef = useRef(0)
@@ -284,40 +284,12 @@ export default function App() {
     setSpeed(next)
   }, [])
 
-  const handleExport = useCallback(
-    (kind: 'json' | 'text') => {
-      if (!sims || computing) return
-      try {
-        const report = createReport(
-          {
-            global: globalCfg,
-            singleConfig: singleCfg,
-            dualConfig: dualCfg,
-            single: sims.single,
-            dual: sims.dual,
-            currentTime,
-            liveStats,
-          },
-          i18n,
-        )
-        if (kind === 'json') {
-          const text = reportToJson(report, i18n)
-          const filename = reportFilename(t('report.filenameJson'), 'json', locale)
-          downloadText(filename, text, 'application/json;charset=utf-8')
-          showToast(t('toast.reportJson'))
-        } else {
-          const text = reportToText(report, i18n)
-          const filename = reportFilename(t('report.filenameText'), 'txt', locale)
-          downloadText(filename, text, 'text/plain;charset=utf-8')
-          showToast(t('toast.reportText'))
-        }
-      } catch (error) {
-        console.error('Report export failed', error)
-        showToast(t('toast.reportError'), 'error')
-      }
-    },
-    [sims, computing, globalCfg, singleCfg, dualCfg, currentTime, liveStats, i18n, t, locale, showToast],
-  )
+  const handleOpenReport = useCallback(() => {
+    if (!sims || computing) return
+    playingRef.current = false
+    setPlaying(false)
+    setReportOpen(true)
+  }, [sims, computing])
 
   // Keyboard shortcuts (ignored while typing in controls).
   useEffect(() => {
@@ -370,9 +342,9 @@ export default function App() {
 
       <Header
         computing={computing}
+        canOpenReport={Boolean(sims) && !computing}
         onOpenGuide={() => setGuideOpen(true)}
-        onExportJson={() => handleExport('json')}
-        onExportText={() => handleExport('text')}
+        onOpenReport={handleOpenReport}
       />
 
       <div className="workspace">
@@ -427,8 +399,7 @@ export default function App() {
             duration={dataDuration}
             liveStats={liveStats}
             computing={computing}
-            onExportJson={() => handleExport('json')}
-            onExportText={() => handleExport('text')}
+            onOpenReport={handleOpenReport}
           />
         ) : (
           <aside className="analysis-panel panel analysis-skeleton" aria-hidden="true">
@@ -469,6 +440,20 @@ export default function App() {
       </footer>
 
       <CoordinateModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+
+      {sims ? (
+        <ExperimentReportModal
+          open={reportOpen}
+          onClose={() => setReportOpen(false)}
+          global={globalCfg}
+          singleConfig={singleCfg}
+          dualConfig={dualCfg}
+          currentSingle={sims.single}
+          currentDual={sims.dual}
+          currentTime={currentTime}
+          liveStats={liveStats}
+        />
+      ) : null}
 
       {toast ? (
         <div className={`toast ${toast.tone}`} role="status" aria-live="polite">

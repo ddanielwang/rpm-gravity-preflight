@@ -89,6 +89,13 @@ export function CoordinateModal({ open, onClose }: { open: boolean; onClose: () 
       limit: t('principles.centrifugeLimit'),
       formula: t('principles.centrifugeFormula'),
     },
+    {
+      title: t('principles.reportTitle'),
+      intuition: t('principles.reportIntuition'),
+      method: t('principles.reportMethod'),
+      limit: t('principles.reportLimit'),
+      formula: '',
+    },
   ]
 
   return (

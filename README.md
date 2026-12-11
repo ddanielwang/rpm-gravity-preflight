@@ -21,6 +21,14 @@
 |:---:|:---:|
 | ![English UI](docs/preview-en.png) | ![中文界面](docs/preview-zh.png) |
 
+| Experiment Report (EN) | 实验评估报告（中文） |
+|:---:|:---:|
+| ![Experiment Report](docs/preview-report-en.png) | ![中文实验评估报告](docs/preview-report-zh.png) |
+
+| Mobile strategy cards / 移动端策略卡片 (390 px) |
+|:---:|
+| ![Mobile strategy cards](docs/preview-report-mobile.png) |
+
 ---
 
 ## Contents / 目录
@@ -34,7 +42,7 @@
 7. [Heat and Performance / 热力与性能](#performance)
 8. [Internationalization / 国际化设计](#i18n)
 9. [Presets / 预设场景](#presets)
-10. [Reports and Export / 报告与导出](#reports)
+10. [Experiment Report and Export / 实验评估报告与导出](#reports)
 11. [Interaction, Shortcuts and Accessibility / 交互、快捷键与可访问性](#interaction)
 12. [Quality Verification / 质量验证](#quality)
 13. [Deployment / 部署](#deployment)
@@ -102,11 +110,13 @@ RPM Gravity Preflight 是一个完全运行在浏览器中的实验前预测与�
 - **Fixed heat scale**: normalization uses the full-run peak, so colours deepen monotonically instead of jumping when the current maximum changes.
 - **Live diagnostics**: neighborhood coverage, maximum local dwell, peak-to-mean ratio, residual gravity `|ḡ(t)|`, accumulated turns, arc per sample and centrifugal acceleration.
 - **Convergence chart**: a single SVG compares single- and dual-axis residual gravity and highlights the current playhead.
-- **Integrated principles guide**: a top-bar Guide opens bilingual tabs for plain-language Principles & Algorithms and the coordinate/physics reference.
+- **Integrated principles guide**: a top-bar Guide opens bilingual tabs for plain-language Principles & Algorithms and the coordinate/physics reference, including the idealized experiment-report boundary.
+- **Control-strategy experiment report**: one batch report evaluates the current custom setup, all built-in presets and a literature-inspired reference matrix (slow/medium non-harmonic dual-axis, equal-speed 1:1 loop and r = 0 / 35 mm variants) without manual playback.
+- **Scientific comparison table**: mode, outer/inner angular speed in °/s and rad/s, γ or single-axis target angle, T/Δt, offset r, ideal finite-window taSMG in g/mg/scientific notation, coverage, peak/mean, active-spin centrifuge and a gravity-state screening class.
 - **Physics and sampling warnings**: centrifugal acceleration, single-axis residual, partial arcs, post-sweep hold, rational resonance, insufficient coverage and pole accumulation.
 - **Reproducible presets**: 1/4 turn, 3/4 turn, full turn, 1:1 closed loop, 1:√2, 1800 s dense coverage and a high-speed centrifuge check.
 - **Complete bilingual UI**: every label, 3D HUD, colourbar, chart, warning, modal, preset and exported report follows the selected language in real time.
-- **Bilingual reports**: JSON data or plain-text summary; JSON keeps canonical English field names while descriptions and summaries use the selected language.
+- **Bilingual scientific exports**: Markdown pre-assessment, canonical-header CSV for Excel/Python/Origin and extended JSON; the JSON preserves the existing report structure and appends the full strategy matrix. All exports share the same rows as the web table.
 - **Full interaction**: drag-to-orbit, scroll-to-zoom, six view presets, play/pause/replay, draggable timeline, 0.25×–50× speed and three layer toggles.
 - **Responsive and accessible**: three-column desktop, two-column tablet, single-column mobile; keyboard shortcuts, accessible labels, reduced-motion fallback and a localized WebGL failure message.
 - **No randomness**: trajectories, heat and diagnostics are fully deterministic.
@@ -123,11 +133,13 @@ RPM Gravity Preflight 是一个完全运行在浏览器中的实验前预测与�
 - **固定色标**：热力归一化使用全程峰值，播放时颜色只会持续加深，不会因为当前最大值变化而回跳。
 - **实时诊断**：邻域覆盖率、最大局部停留、峰值/均值比、残余重力 `|ḡ(t)|`、累计圈数、采样弧长与离心加速度。
 - **收敛折线图**：同一张 SVG 图比较单轴与双轴时间平均残余重力，并高亮当前播放头。
-- **整合式原理说明**：顶栏“原理与说明”提供“原理与算法 / 坐标规则”两个双语标签页。
+- **整合式原理说明**：顶栏“原理与说明”提供“原理与算法 / 坐标规则”两个双语标签页，并新增实验报告理想化边界。
+- **控制策略实验评估报告**：一次性批量评估当前自定义配置、全部内置预设与文献启发参考矩阵（慢速/中速非谐波双轴、同速 1:1 闭环、r = 0 / 35 mm 变体），无需逐个播放预设。
+- **科研化对比表**：运动模式、内外轴 °/s 与 rad/s、γ 或单轴目标角、T/Δt、偏心距 r、有限窗口理想 taSMG（g / mg / 科学计数法）、覆盖率、峰均比、转动阶段离心估算与重力状态筛选标签。
 - **物理与采样提示**：离心加速度、单轴残余、部分圆弧、扫描后保持、速比共振、覆盖不足与极点累积等。
 - **可复现预设**：1/4 圈、3/4 圈、整圈、1:1 闭环、1:√2、1800 s 长时覆盖与高转速离心检查。
 - **完整中英双语**：所有标签、3D HUD、色标、图表、警示、弹窗、预设与导出报告都随语言实时切换。
-- **双语报告**：支持 JSON 数据或纯文本摘要；JSON 使用规范英文字段名，描述与摘要使用当前语言。
+- **双语科研导出**：Markdown 实验预评估、规范英文表头的 CSV（便于 Excel / Python / Origin）以及扩展 JSON；JSON 保留既有报告结构并追加完整策略矩阵。所有导出与网页表格使用同一组行数据。
 - **完整交互**：鼠标拖拽旋转、滚轮缩放、六种视角、播放/暂停/重播、可拖拽进度条、0.25×–50× 倍速与三个图层开关。
 - **响应式与可访问性**：桌面三栏、平板双栏、手机单栏；键盘快捷键、可访问标签、减少动效降级与本地化 WebGL 失败提示。
 - **无随机性**：轨迹、热力与诊断完全确定。
@@ -263,7 +275,10 @@ No environment variables, database or server are required. The build output is a
 rpm-gravity-preflight/
 ├─ docs/
 │  ├─ preview-zh.png
-│  └─ preview-en.png
+│  ├─ preview-en.png
+│  ├─ preview-report-zh.png
+│  ├─ preview-report-en.png
+│  └─ preview-report-mobile.png
 ├─ public/
 │  └─ favicon.svg
 ├─ src/
@@ -271,6 +286,7 @@ rpm-gravity-preflight/
 │  │  ├─ AnalysisPanel.tsx
 │  │  ├─ ControlPanel.tsx
 │  │  ├─ CoordinateModal.tsx
+│  │  ├─ ExperimentReportModal.tsx
 │  │  ├─ Header.tsx
 │  │  ├─ Icon.tsx
 │  │  ├─ ResidualChart.tsx
@@ -287,6 +303,7 @@ rpm-gravity-preflight/
 │  ├─ three/
 │  │  └─ RpmScene.ts
 │  ├─ App.tsx
+│  ├─ experimentReport.ts
 │  ├─ main.tsx
 │  ├─ presets.ts
 │  ├─ report.ts
@@ -307,6 +324,8 @@ rpm-gravity-preflight/
 | File | Responsibility |
 | --- | --- |
 | `src/App.tsx` | Parameter state, shared playback clock, preset application and report orchestration |
+| `src/experimentReport.ts` | Deterministic current/preset/literature strategy matrix, finite-window taSMG, classification, Markdown/CSV generation |
+| `src/components/ExperimentReportModal.tsx` | Bilingual experiment-report drawer, table/card layout, strategy build state and MD/CSV/JSON export actions |
 | `src/physics/math.ts` | `Mat3`, SO(3) multiplication, `Ry` / `Rz`, physical-to-Three.js coordinate mapping |
 | `src/physics/simulation.ts` | Trajectory sampling, spherical dwell kernel, snapshots, prefix sums, diagnostics, centrifugal estimate |
 | `src/three/RpmScene.ts` | Per-sphere scene, heat texture, path line, marker, vector arrow, camera framing |
@@ -315,7 +334,7 @@ rpm-gravity-preflight/
 | `src/components/ControlPanel.tsx` | Parameters, unit switching, preset cards, sampling metadata |
 | `src/i18n/zh.ts` | Complete Chinese dictionary; source of truth for keys |
 | `src/i18n/en.ts` | Complete English dictionary, enforced by `Record<keyof Dict, string>` |
-| `src/report.ts` | Localized JSON / TXT generation and download |
+| `src/report.ts` | Localized base JSON/TXT generation, additive experiment-report extension and download helpers |
 | `src/warnings.ts` | Warning generation, severity, bilingual localization |
 | `src/styles.css` | Visual system, responsive layout, motion and accessibility fallbacks |
 
@@ -323,7 +342,9 @@ rpm-gravity-preflight/
 
 | 文件 | 说明 |
 | --- | --- |
-| `src/App.tsx` | 参数状态、共享播放时钟、预设应用、报告导出编排 |
+| `src/App.tsx` | 参数状态、共享播放时钟、预设应用、实验报告打开与导出编排 |
+| `src/experimentReport.ts` | 当前/预设/文献策略矩阵、有限窗口 taSMG、重力状态分级、Markdown/CSV 生成 |
+| `src/components/ExperimentReportModal.tsx` | 双语实验评估报告抽屉、表格/移动端卡片、策略构建状态与 MD/CSV/JSON 导出 |
 | `src/physics/math.ts` | `Mat3`、SO(3) 矩阵乘法、`Ry` / `Rz`、物理坐标到 Three.js 坐标的映射 |
 | `src/physics/simulation.ts` | 轨迹采样、球面热力核、快照、前缀和、诊断指标、离心估算 |
 | `src/three/RpmScene.ts` | 单个 3D 球场景、热力纹理、轨迹线、当前标记、矢量箭头、相机取景 |
@@ -332,7 +353,7 @@ rpm-gravity-preflight/
 | `src/components/ControlPanel.tsx` | 参数控制台、单位切换、预设卡片、采样信息 |
 | `src/i18n/zh.ts` | 中文完整字典，键的唯一来源 |
 | `src/i18n/en.ts` | 英文完整字典，由 `Record<keyof Dict, string>` 强制对齐 |
-| `src/report.ts` | 当前语言 JSON / TXT 报告生成与下载 |
+| `src/report.ts` | 当前语言基础 JSON/TXT、增量实验报告扩展与下载工具 |
 | `src/warnings.ts` | 警示生成、严重级别、双语本地化 |
 | `src/styles.css` | 完整视觉系统、响应式布局、动效与可访问性降级 |
 
@@ -355,7 +376,7 @@ flowchart LR
     B --> I["Physics warnings<br/>sampling · centrifugal · resonance"]
     H --> J["Analysis panel<br/>SVG convergence chart"]
     I --> J
-    J --> K["Localized report<br/>JSON / TXT"]
+    J --> K["Experiment report<br/>matrix · MD / CSV / JSON"]
 ```
 
 **English**
@@ -375,7 +396,8 @@ Data flow:
 4. Two `RpmScene` instances share one `timeRef` playhead and each runs its own RAF render loop.
 5. During playback, each scene applies only newly reached samples, then updates the trajectory line `instanceCount` and instantaneous vector.
 6. The analysis panel refreshes numbers, dwell statistics and the SVG chart at a lower rate, avoiding a full React re-render every frame.
-7. All computation and export happen in the browser; there is no backend, API, database, account or telemetry.
+7. The Experiment Report builder reuses the current simulations and deterministically builds preset/literature rows; all export formats consume the same report rows.
+8. All computation and export happen in the browser; there is no backend, API, database, account or telemetry.
 
 Direct Three.js scene management is used because the application needs precise control over `DataTexture` upload frequency, trajectory instance count, independent cameras, vector visibility and the exact UV-to-heat-grid correspondence.
 
@@ -396,7 +418,8 @@ Direct Three.js scene management is used because the application needs precise c
 4. 两个 `RpmScene` 共享同一个 `timeRef` 播放头，各自运行 RAF 渲染循环。
 5. 播放时，每个场景只增量补算新增样本，然后更新轨迹线 `instanceCount` 与瞬时矢量。
 6. 右侧分析面板以较低频率刷新数字、热力统计和 SVG 曲线，避免每帧重排整个 React 树。
-7. 所有计算与导出都在浏览器完成；没有后端、API、数据库、账号或遥测。
+7. 实验报告构建器复用当前仿真，并确定性生成预设/文献行；Markdown、CSV 与 JSON 均消费同一组报告行。
+8. 所有计算与导出都在浏览器完成；没有后端、API、数据库、账号或遥测。
 
 项目直接管理 Three.js 场景，是因为需要精确控制热力 `DataTexture` 更新频率、轨迹实例数、双场景独立相机、矢量可见性，以及自定义球面 UV 与热力网格的逐格对应。
 
@@ -636,6 +659,8 @@ headless Chrome + SwiftShader（软件 WebGL）、1440 × 857 视口下的实测
 
 Single-axis presets change only single-axis parameters; dual-axis presets change only dual-axis parameters. The long-run and high-speed presets adjust both modes so the comparison remains meaningful. Each preset resets the playhead to 0 s and auto-plays.
 
+The Experiment Report additionally contains a literature-inspired reference matrix (slow/medium non-harmonic dual-axis and a 1:1 loop at `r = 0 / 35 mm`). These are report-only comparison rows, not preset cards; see Section 10.
+
 **中文**
 
 | 预设 | 作用范围 | 关键参数 | 用途 |
@@ -650,32 +675,87 @@ Single-axis presets change only single-axis parameters; dual-axis presets change
 
 单轴预设只修改单轴参数；双轴预设只修改双轴参数。长时与高转速预设会同时调整两种模式，以保持对比有意义。所有预设都会把播放头重置到 0 s 并自动播放。
 
+实验评估报告还包含文献启发参考矩阵（慢速/中速非谐波双轴与 1:1 闭环，`r = 0 / 35 mm`）。这些是报告专用对比行，不是预设卡片；见第 10 节。
+
 ---
 
 <a id="reports"></a>
-## 10. Reports and Export / 报告与导出
+## 10. Experiment Report, Reports and Export / 实验评估报告、报告与导出
 
 **English**
 
-Export entry points:
+### 10.1 Experiment Report entry points
 
-- header: `Export JSON` and an icon-only text export;
-- analysis panel: `JSON data` and `Text summary`;
-- example filenames:
+The top bar exposes a dedicated **Experiment Report** button; the same report can be opened from the analysis panel card. Opening the report pauses playback, then builds a deterministic control-strategy matrix without requiring manual preset playback.
+
+The report contains three groups:
+
+1. **Current custom setup** — the current single-axis and dual-axis configurations, highlighted and shown first.
+2. **Built-in preset strategies** — all presets, including every single-axis sweep, 1:1 dual-axis loop, 1:√2 quasi-periodic case, 1800 s dense coverage and high-speed centrifuge check. Presets that target both modes produce one row per mode.
+3. **Literature-inspired reference matrix** — slow and medium non-harmonic dual-axis strategies plus an equal-speed 1:1 loop, each at `r = 0 mm` and `r = 35 mm` (6 rows). These rows use fixed `T = 600 s`, `Δt = 0.02 s`, neighborhood `10°` and are independent comparative examples, not a reproduction of published hardware.
+
+The matrix is built from the same `Float32` trajectory, `Float64` prefix sums, `360 × 180` spherical dwell grid and simulation functions used by the live diagnostics. Current and preset rows apply the same merge rules as the main UI; current rows reuse the exact current simulation objects. The full matrix contains 17 rows: 2 current, 9 preset and 6 literature-inspired.
+
+### 10.2 Table columns and classification
+
+Each row reports:
+
+- strategy name and motion mode;
+- outer `ω₁ (Z)` and inner `ω₂ (Y)` in both `°/s` and `rad/s` (single-axis rows use the fixed `+Y` axis and show `—` for outer);
+- signed speed ratio `γ = ω₂ / ω₁`, or the single-axis target angle;
+- duration `T` and effective `Δt`;
+- sample offset `r` in mm/cm;
+- **ideal finite-window taSMG** as `‖mean(g_body)‖₂` in g, mg and scientific notation;
+- neighborhood coverage and peak/mean dwell ratio;
+- active-spin centrifuge estimate in g/mg;
+- a gravity-state screening class.
+
+Classification thresholds:
+
+| Class | Rule | Interpretation |
+| --- | --- | --- |
+| Microgravity-like | `taSMG < 0.01 g` and centrifuge `< 30 mg` | low vector-mean residual; must be checked against coverage |
+| Hypogravity range | `0.01 ≤ taSMG < 0.4 g` and centrifuge `< 30 mg` | Moon ≈ 0.165 g, Mars ≈ 0.379 g reference range |
+| High residual / Centrifuge risk | `taSMG ≥ 0.4 g` or centrifuge `≥ 30 mg` | review coverage, speed and offset |
+
+The class is only a screening aid based on idealized taSMG and centrifugal level. It must be read together with neighborhood coverage: a very low taSMG on a narrow single-axis arc is not equivalent to broad 3D direction averaging.
+
+### 10.3 Idealized experiment assumptions
+
+- Constant angular speeds, ideal orthogonal axes and SO(3) rigid-body kinematics.
+- No motor acceleration ramps, backlash, vibration, mounting error or structural compliance.
+- No fluid shear, sample-internal dynamics, biological response or feedback control.
+- taSMG is the finite-window vector mean `‖mean(g_body)‖₂` over `[0,T]`, not an asymptotic limit or a biological dose.
+- The centrifuge value is an active-spin order-of-magnitude estimate; during a single-axis stationary hold the instantaneous value is zero.
+- Current/preset rows use the current session duration, Δt, offset and neighborhood; presets override only their declared fields. Literature rows use the fixed reference values above.
+
+The cross-strategy comparison logic is inspired by **Yotov et al. (2022), *Inventions* 7, 85**. The parameter values here are independent examples and do not represent that apparatus or dataset.
+
+### 10.4 Exports
+
+The Experiment Report toolbar provides three one-click exports:
+
+| Format | File base | Contents |
+| --- | --- | --- |
+| Markdown `.md` | `rpm-gravity-preflight-experiment-report` | print-friendly assumptions, matrix, classification legend and selection guidance |
+| CSV `.csv` | `rpm-gravity-preflight-experiment-matrix` | UTF-8 BOM, canonical English headers, one row per strategy, ready for Excel/Python/Origin |
+| JSON `.json` | `rpm-gravity-preflight-experiment-report` | existing report structure plus an additive `experimentReport` matrix |
+
+Example filenames:
 
 ```text
-rpm-gravity-preflight-report-zh-20261211-194333.json
-rpm-gravity-preflight-summary-en-20261211-194333.txt
+rpm-gravity-preflight-experiment-report-zh-20261211-233534.json
+rpm-gravity-preflight-experiment-report-en-20261211-233538.md
+rpm-gravity-preflight-experiment-matrix-zh-20261211-233534.csv
 ```
 
-Top-level JSON structure:
+The base JSON top-level fields are preserved; `experimentReport` is additive:
 
 ```json
 {
   "schema": "rpm-gravity-preflight/1.0",
   "generatedAt": "ISO-8601 UTC",
   "locale": "zh-CN | en-US",
-  "language": "zh | en",
   "playhead_s": 0,
   "experiment": {},
   "singleAxis": {},
@@ -684,35 +764,108 @@ Top-level JSON structure:
   "warnings": [],
   "summary": [],
   "note": "",
-  "_localizationNote": ""
+  "experimentReport": {
+    "schema": "rpm-gravity-preflight-experiment-report/1.0",
+    "assumptions": [],
+    "reference": "",
+    "baseline_note": "",
+    "literature_note": "",
+    "single_axis_note": "",
+    "class_note": "",
+    "footer": "",
+    "classification_legend": [],
+    "strategies": [],
+    "recommendations": []
+  }
 }
 ```
 
-The JSON includes canonical English field names, localized `description` fields, localized warning titles/details/severity labels, final forecasts and at-playhead diagnostics. Numbers are rounded to at most six decimal places on export. The text report contains the parameter summary, single-axis forecast, dual-axis forecast, comparison and verdict, physics/sampling checks, localized summary and disclaimer.
+Every strategy object includes canonical numeric fields (`taSMG_g`, `taSMG_mg`, coverage, peak/mean, centrifuge, angular speeds, Δt, T, r), a localized name and class label, source/preset identity and current-row marker. The web table, mobile cards, Markdown, CSV and JSON all consume the same `ExperimentReportData` rows; no export recomputes metrics independently.
 
-All exports are generated client-side through `Blob`; nothing is uploaded or stored remotely.
+### 10.5 Exactness verification
+
+A full matrix audit built the current simulations plus fresh simulations for every preset merge and literature row:
+
+- 17 rows total: 2 current, 9 preset, 6 literature;
+- every row matched the corresponding fresh build exactly for taSMG, coverage, peak/mean, effective Δt and centrifuge;
+- current rows matched the live simulation objects exactly;
+- a browser spot check applied the Single Full preset, ran to the end and matched the report row: coverage `17.3%`, peak/mean `2.04×`, residual `0.00017 g` displayed; the raw report row is `0.0001666388935 g`;
+- Markdown, CSV and JSON exports were parsed and all 17 strategy rows were present.
 
 **中文**
 
-导出入口：
+### 10.1 实验评估报告入口
 
-- 顶栏：`导出 JSON` 与图标式文本导出；
-- 右侧分析面板：`JSON 数据` 与 `文本摘要`；
-- 文件名示例：
+顶栏提供独立的 **实验报告** 按钮；右侧分析面板也提供同一入口。打开报告时会暂停播放，并确定性构建控制策略矩阵，不需要逐个手动播放预设。
+
+报告分为三组：
+
+1. **当前自定义配置** — 当前单轴与双轴配置，置顶并高亮显示。
+2. **内置预设控制策略** — 全部预设，包括单轴各扫掠角、双轴 1:1 闭环、1:√2 拟周期、1800 s 长时密集覆盖与高转速离心检查。同时修改两种模式的预设会为每个模式各生成一行。
+3. **文献启发参考矩阵** — 慢速与中速非谐波双轴、同速 1:1 闭环，分别在 `r = 0 mm` 与 `r = 35 mm` 下评估（6 行）。这些行固定 `T = 600 s`、`Δt = 0.02 s`、邻域 `10°`，是独立对比示例，不是对文献硬件的复现。
+
+矩阵复用主界面同一套 `Float32` 轨迹、`Float64` 前缀和、`360 × 180` 球面停留网格与仿真函数。当前与预设行采用与主界面相同的参数合并规则；当前行直接复用当前仿真对象。完整矩阵共 17 行：2 行当前、9 行预设、6 行文献启发。
+
+### 10.2 表格字段与重力状态分级
+
+每行包含：
+
+- 策略名称与运动模式；
+- 外轴 `ω₁ (Z)` 与内轴 `ω₂ (Y)` 的 `°/s` 和 `rad/s`（单轴行固定绕 `+Y` 轴，外轴显示 `—`）；
+- 有符号速比 `γ = ω₂ / ω₁`，或单轴目标角；
+- 仿真时长 `T` 与有效 `Δt`；
+- 样本偏心距 `r`（mm / cm）；
+- **有限窗口理想 taSMG**：`‖mean(g_body)‖₂`，同时显示 g、mg 与科学计数法；
+- 球面邻域覆盖率与峰均停留比；
+- 转动阶段离心加速度估算（g / mg）；
+- 重力状态筛选标签。
+
+分级阈值：
+
+| 标签 | 规则 | 解读 |
+| --- | --- | --- |
+| 类微重力 | `taSMG < 0.01 g` 且离心 `< 30 mg` | 低矢量平均残余；必须结合覆盖率判断 |
+| 低重力区间 | `0.01 ≤ taSMG < 0.4 g` 且离心 `< 30 mg` | 月球 ≈ 0.165 g、火星 ≈ 0.379 g 参考区间 |
+| 高残余 / 离心风险 | `taSMG ≥ 0.4 g` 或离心 `≥ 30 mg` | 需复核覆盖率、转速与偏心距 |
+
+该分级仅用于实验前筛选，基于理想 taSMG 与离心水平，必须结合邻域覆盖率使用；单轴窄弧上的低 taSMG 不等于三维方向平均。
+
+### 10.3 理想实验假设
+
+- 恒定角速度、理想正交轴与 SO(3) 刚体运动学。
+- 不含电机加减速斜坡、机械回差、振动、安装误差或结构柔度。
+- 不含流体剪切、样品内部动力学、生物响应或反馈控制。
+- taSMG 是 `[0,T]` 内重力方向矢量的时间平均模长，不是渐近极限或生物剂量。
+- 离心值是转动阶段的量级估算；单轴静止保持阶段瞬时值为 0。
+- 当前/预设行采用当前会话的时长、Δt、偏心距与邻域半径；预设只覆盖其声明字段。文献行使用上述固定参考值。
+
+横向对比逻辑参考 **Yotov et al. (2022), *Inventions* 7, 85**；这里的参数是独立示例，不代表原装置或原始数据。
+
+### 10.4 导出
+
+Experiment Report 工具栏提供三种一键导出：
+
+| 格式 | 文件基础名 | 内容 |
+| --- | --- | --- |
+| Markdown `.md` | `rpm-gravity-preflight-experiment-report` | 打印友好的假设、矩阵、分级图例与筛选建议 |
+| CSV `.csv` | `rpm-gravity-preflight-experiment-matrix` | UTF-8 BOM、规范英文表头、每策略一行，可直接导入 Excel/Python/Origin |
+| JSON `.json` | `rpm-gravity-preflight-experiment-report` | 保留既有报告结构并增量追加 `experimentReport` 矩阵 |
+
+文件名示例：
 
 ```text
-rpm-gravity-preflight-report-zh-20261211-194333.json
-rpm-gravity-preflight-summary-en-20261211-194333.txt
+rpm-gravity-preflight-experiment-report-zh-20261211-233534.json
+rpm-gravity-preflight-experiment-report-en-20261211-233538.md
+rpm-gravity-preflight-experiment-matrix-zh-20261211-233534.csv
 ```
 
-JSON 顶层结构：
+基础 JSON 顶层字段保持不变，`experimentReport` 为增量字段：
 
 ```json
 {
   "schema": "rpm-gravity-preflight/1.0",
   "generatedAt": "ISO-8601 UTC",
   "locale": "zh-CN | en-US",
-  "language": "zh | en",
   "playhead_s": 0,
   "experiment": {},
   "singleAxis": {},
@@ -721,11 +874,35 @@ JSON 顶层结构：
   "warnings": [],
   "summary": [],
   "note": "",
-  "_localizationNote": ""
+  "experimentReport": {
+    "schema": "rpm-gravity-preflight-experiment-report/1.0",
+    "assumptions": [],
+    "reference": "",
+    "baseline_note": "",
+    "literature_note": "",
+    "single_axis_note": "",
+    "class_note": "",
+    "footer": "",
+    "classification_legend": [],
+    "strategies": [],
+    "recommendations": []
+  }
 }
 ```
 
-JSON 使用规范英文字段名、当前语言的 `description` 字段、本地化的警示标题/详情/严重级别标签，以及终点预测和播放头诊断。导出时浮点数最多保留 6 位小数。文本报告包含参数摘要、单轴预测、双轴预测、对比与结论、物理/采样检查、本地化摘要与免责声明。
+每个策略对象包含规范数值字段（`taSMG_g`、`taSMG_mg`、覆盖率、峰均比、离心、内外轴角速度、Δt、T、r）、当前语言名称与分级标签、来源/预设标识和当前行标记。网页表格、移动端卡片、Markdown、CSV 与 JSON 都消费同一组 `ExperimentReportData` 行，导出不会独立重算指标。
+
+### 10.5 一致性验证
+
+完整矩阵审计构建了当前仿真，并对每个预设合并结果与文献行重新构建独立仿真：
+
+- 共 17 行：2 行当前、9 行预设、6 行文献；
+- 每行的 taSMG、覆盖率、峰均比、有效 Δt 与离心均与对应独立构建完全一致；
+- 当前行与当前仿真对象完全一致；
+- 浏览器抽查：应用“单轴 · 顶部顺时针 1 圈”预设并运行到终点，覆盖率 `17.3%`、峰均比 `2.04×`、残余显示 `0.00017 g`；报告行原始值为 `0.0001666388935 g`；
+- Markdown、CSV 与 JSON 均通过解析，包含全部 17 行策略。
+
+All exports are generated client-side through `Blob`; nothing is uploaded or stored remotely.
 
 所有导出均在客户端通过 `Blob` 生成；没有上传或远程存储。
 
@@ -797,12 +974,15 @@ Performed checks:
 
 - `npx tsc --noEmit`: pass.
 - `npm run build`: Vite production build passes (the only warning is a non-blocking >500 kB Three.js chunk).
-- Browser smoke tests: Chrome 158 headless at 1440 × 857 and 390 × 844, including the bilingual principles/coordinate guide.
-- Verified: live language switching, guide modal (principles + coordinates), six views, three stage modes, preset application, layer toggles, timeline scrubbing, speed changes, play/pause/replay and JSON/TXT export.
+- Browser smoke tests: Chrome 158 headless at 1440 × 857 and 390 × 844, including the bilingual principles/coordinate guide and the experiment report.
+- Verified: live language switching, guide modal (principles + coordinates + idealized report boundary), six views, three stage modes, preset application, layer toggles, timeline scrubbing, speed changes, play/pause/replay and MD/CSV/JSON experiment-report export.
 - Browser console: 0 runtime exceptions, 0 console errors, 0 missing-i18n warnings.
 - Numerical audit: prefix residual vs direct Float32 trajectory recomputation agrees to 0; full heat vs snapshot/incremental restore agrees to 0 max absolute difference on both default and 1800 s runs; end-of-run live diagnostics equal final statistics; hidden-mode heat/statistics continue advancing while the other sphere is expanded.
 - 1800 s / 90,001-sample long run: precompute ~1.1 s; 50× playback ~60 FPS in the test environment.
-- Bilingual JSON and text reports passed parsing and field checks.
+- Experiment-report audit: all 17 rows matched fresh builds exactly for taSMG, coverage, peak/mean, effective Δt and centrifuge; 2 current + 9 preset + 6 literature rows; zero failures. A live UI spot check of the Single Full preset matched the report row.
+- Markdown, CSV (UTF-8 BOM, canonical English headers, 29 columns, 17 data rows) and extended JSON (17 strategies plus assumptions/reference/legend/recommendations) parsed successfully.
+- Report layout: desktop table fits at 1440 px; at ≤1000 px the report switches to strategy cards. At 390 px, document width equals viewport width, with no horizontal page clipping.
+- Report build time in the headless test environment: ~3.4 s for the full 17-row matrix when reusing the current simulation; the modal shows a loading state.
 
 This repository does not yet include an automated test suite. Recommended additions: Playwright end-to-end tests, physics unit tests (SO(3) orthogonality, endpoints, residual gravity, heat normalization), performance benchmarks and CI with `npm ci && npm run build`.
 
@@ -812,12 +992,15 @@ This repository does not yet include an automated test suite. Recommended additi
 
 - `npx tsc --noEmit`：通过。
 - `npm run build`：Vite 生产构建通过（仅有 Three.js 单 chunk 超过 500 kB 的非阻塞提示）。
-- 浏览器冒烟测试：Chrome 158 headless，1440 × 857 与 390 × 844 视口，包含中英双语原理/坐标说明弹窗。
-- 已验证：中英实时切换、说明弹窗（原理 + 坐标）、六种视角、三种舞台模式、预设应用、图层开关、时间轴拖动、倍速、播放/暂停/重播、JSON/TXT 导出。
+- 浏览器冒烟测试：Chrome 158 headless，1440 × 857 与 390 × 844 视口，包含中英双语原理/坐标说明弹窗与实验评估报告。
+- 已验证：中英实时切换、说明弹窗（原理 + 坐标 + 理想实验边界）、六种视角、三种舞台模式、预设应用、图层开关、时间轴拖动、倍速、播放/暂停/重播、MD/CSV/JSON 实验报告导出。
 - 浏览器控制台：0 个运行时异常、0 个 console error、0 个 i18n 缺失键警告。
 - 数值一致性审计：残余重力前缀和与基于 Float32 轨迹的直接重算差值为 0；默认与 1800 s 长时下，全量热力与快照/增量恢复的最大绝对差为 0；终点实时诊断与最终统计一致；单球放大时隐藏模式的热力与统计仍继续推进。
 - 1800 s / 90,001 样本长时预构建约 1.1 s；50× 播放在测试环境约 60 FPS。
-- 双语 JSON 与文本报告均通过解析与字段检查。
+- 实验报告一致性审计：17 行全部与独立构建在 taSMG、覆盖率、峰均比、有效 Δt 和离心上完全一致（2 行当前 + 9 行预设 + 6 行文献），0 失败；并在界面中抽查“单轴整圈”预设与报告行一致。
+- Markdown、CSV（UTF-8 BOM、规范英文表头、29 列、17 行数据）与扩展 JSON（17 个策略及假设/参考/图例/建议）均通过解析。
+- 报告布局：1440 px 桌面表格完整显示；≤1000 px 自动切换为策略卡片。390 px 下文档宽度等于视口宽度，无页面横向裁切。
+- 无头测试环境下完整 17 行矩阵约 3.4 s（复用当前仿真）；弹窗提供加载状态。
 
 当前仓库未包含自动化测试套件。建议补充 Playwright 端到端测试、物理单元测试（SO(3) 正交性、轨迹端点、残余重力、热力归一化）、性能基准，以及 `npm ci && npm run build` 的 CI。
 
@@ -902,6 +1085,9 @@ npx serve dist
 **English**
 
 - **Not a metrology instrument**: results support pre-experiment protocol comparison; they do not replace RPM calibration, accelerometer measurements or safety assessment.
+- **Experiment report is idealized kinematic screening**: current/preset/literature rows share the deterministic simulation kernel, but excluded motor ramps, backlash, vibration, fluid shear, sample dynamics, biological response and feedback control can change real outcomes.
+- **Literature-inspired rows are not a paper reproduction**: they use fixed `T = 600 s`, `Δt = 0.02 s`, neighborhood `10°` and `r = 0 / 35 mm`; parameter values are independent examples inspired by the comparison logic of Yotov et al. (2022), not their apparatus or dataset.
+- **Classification is a screening label**: the microgravity/hypogravity/risk thresholds use only idealized taSMG and centrifugal level; coverage and mode must always be read alongside the class.
 - **Directional-distribution model**: only the gravity-direction path in the sample frame is modeled; internal stress, fluids, bubbles and tissue response are outside scope.
 - **Centrifugal estimate is order-of-magnitude**: `r · ω_eff²` does not include full rigid-body cross terms, transients or structural compliance.
 - **Hardware non-idealities excluded**: motor backlash, bearing friction, vibration, assembly error and frame deformation are not modeled.
@@ -917,6 +1103,9 @@ npx serve dist
 **中文**
 
 - **不是计量仪器**：结果用于实验前方案比较，不替代 RPM 校准、加速度计测量或安全评估。
+- **实验报告是理想运动学筛选**：当前/预设/文献行共享确定性仿真内核，但未包含的电机斜坡、回差、振动、流体剪切、样品动力学、生物响应与反馈控制都可能改变真实结果。
+- **文献启发行不是论文复现**：固定 `T = 600 s`、`Δt = 0.02 s`、邻域 `10°` 与 `r = 0 / 35 mm`；参数是受 Yotov et al. (2022) 对比逻辑启发的独立示例，不代表其装置或数据集。
+- **分级只是筛选标签**：类微重力/低重力/风险阈值只使用理想 taSMG 与离心水平；必须同时阅读覆盖率与模式。
 - **方向分布模型**：只建模重力方向在样本坐标系中的轨迹，不建模样品内部应力、流体、气泡或组织响应。
 - **离心为量级估算**：`r · ω_eff²` 不包含完整刚体动力学中的交叉项、瞬态与结构柔度。
 - **不包含硬件非理想性**：电机回差、轴承摩擦、振动、装配误差、框架变形均未建模。

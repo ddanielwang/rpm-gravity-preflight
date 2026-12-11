@@ -22,8 +22,7 @@ interface AnalysisPanelProps {
   duration: number
   liveStats: { single: LiveStats; dual: LiveStats }
   computing: boolean
-  onExportJson: () => void
-  onExportText: () => void
+  onOpenReport: () => void
 }
 
 export function AnalysisPanel({
@@ -36,8 +35,7 @@ export function AnalysisPanel({
   duration,
   liveStats,
   computing,
-  onExportJson,
-  onExportText,
+  onOpenReport,
 }: AnalysisPanelProps) {
   const { t, num } = useI18n()
   const [showAllWarnings, setShowAllWarnings] = useState(false)
@@ -373,35 +371,27 @@ export function AnalysisPanel({
           <p className="method-body">{t('analysis.methodBody2')}</p>
         </Collapsible>
 
-        <section className="export-card">
+        <section className="export-card report-card">
           <div className="export-head">
             <div>
-              <h3>{t('analysis.export')}</h3>
-              <p>{t('analysis.exportSub')}</p>
+              <span className="report-card-badge">{t('experiment.idealBadge')}</span>
+              <h3>{t('experiment.title')}</h3>
+              <p>{t('experiment.openSub')}</p>
             </div>
-            <Icon name="download" size={18} />
+            <Icon name="chart" size={18} />
           </div>
           <div className="export-actions">
             <button
               type="button"
               className="export-button primary"
-              onClick={onExportJson}
+              onClick={onOpenReport}
               disabled={computing}
             >
-              <Icon name="download" size={15} />
-              {t('analysis.exportJson')}
-            </button>
-            <button
-              type="button"
-              className="export-button"
-              onClick={onExportText}
-              disabled={computing}
-            >
-              <Icon name="file" size={15} />
-              {t('analysis.exportText')}
+              <Icon name="chart" size={15} />
+              {t('experiment.openButton')}
             </button>
           </div>
-          <p className="export-hint">{t('analysis.exportHint')}</p>
+          <p className="export-hint">{t('experiment.openHint')}</p>
         </section>
 
         <p className="analysis-footer">

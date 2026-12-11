@@ -4,16 +4,16 @@ import { Icon } from './Icon'
 
 interface HeaderProps {
   computing: boolean
+  canOpenReport: boolean
   onOpenGuide: () => void
-  onExportJson: () => void
-  onExportText: () => void
+  onOpenReport: () => void
 }
 
 function HeaderBase({
   computing,
+  canOpenReport,
   onOpenGuide,
-  onExportJson,
-  onExportText,
+  onOpenReport,
 }: HeaderProps) {
   const { t, locale, setLocale } = useI18n()
 
@@ -53,28 +53,17 @@ function HeaderBase({
           <Icon name="info" size={16} />
           <span>{t('header.coordinates')}</span>
         </button>
-        <div className="export-group">
-          <button
-            type="button"
-            className="header-button"
-            onClick={onExportJson}
-            aria-label={t('aria.exportJson')}
-            disabled={computing}
-          >
-            <Icon name="download" size={15} />
-            <span>{t('header.exportJson')}</span>
-          </button>
-          <button
-            type="button"
-            className="header-button icon-only"
-            onClick={onExportText}
-            aria-label={t('aria.exportText')}
-            title={t('header.exportText')}
-            disabled={computing}
-          >
-            <Icon name="file" size={16} />
-          </button>
-        </div>
+        <button
+          type="button"
+          className="header-button report-button"
+          onClick={onOpenReport}
+          disabled={!canOpenReport}
+          title={t('header.experimentReport')}
+          aria-label={t('aria.openExperimentReport')}
+        >
+          <Icon name="chart" size={16} />
+          <span>{t('header.experimentReport')}</span>
+        </button>
         <div className="lang-switch" role="group" aria-label={t('header.language')}>
           <Icon name="globe" size={15} />
           <button
