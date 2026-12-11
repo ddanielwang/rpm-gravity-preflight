@@ -1,0 +1,35 @@
+{
+  "name": "rpm-gravity-preflight",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "RPM Gravity Preflight — bilingual interactive 3D Random Positioning Machine pre-flight simulator",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ddanielwang/rpm-gravity-preflight.git"
+  },
+  "homepage": "https://github.com/ddanielwang/rpm-gravity-preflight#readme",
+  "bugs": {
+    "url": "https://github.com/ddanielwang/rpm-gravity-preflight/issues"
+  },
+  "author": "Duaner Daniel Wang / ddanielwang"
+}

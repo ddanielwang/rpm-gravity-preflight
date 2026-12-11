@@ -1,0 +1,461 @@
+import {
+  applyMat,
+  clamp,
+  DEG,
+  G0,
+  matMul,
+  ONE_TURN,
+  rotY,
+  rotZ,
+} from './math'
+import type {
+  AxisMode,
+  DualConfig,
+  SingleConfig,
+} from '../types'
+
+export const HEAT_W = 360
+export const HEAT_H = 180
+export const MAX_SAMPLES = 320_000
+const SNAPSHOT_TARGET = 48
+
+export interface SimulationMeta {
+  mode: AxisMode
+  duration: number
+  requestedDt: number
+  dt: number
+  sampleCount: number
+  capped: boolean
+  neighborhoodDeg: number
+  heatW: number
+  heatH: number
+  // single-axis
+  omega?: number
+  direction?: SingleConfig['direction']
+  inputMode?: SingleConfig['inputMode']
+  targetAngleRad?: number
+  plannedActiveDuration?: number
+  actualActiveDuration?: number
+  holdDuration?: number
+  finalAngleRad?: number
+  finalTurns?: number
+  // dual-axis
+  omega1?: number
+  omega2?: number
+  ratio?: number
+  speedMode?: DualConfig['speedMode']
+  outerTurns?: number
+  innerTurns?: number
+}
+
+export interface DwellStats {
+  coverage: number
+  maxDwell: number
+  peakMean: number
+}
+
+export interface SimulationData {
+  mode: AxisMode
+  duration: number
+  dt: number
+  sampleCount: number
+  positions: Float32Array
+  prefix: Float64Array
+  heatFinal: Float32Array
+  heatSnapshots: Float32Array[]
+  snapshotIndices: number[]
+  finalStats: DwellStats
+  finalResidual: number
+  meta: SimulationMeta
+  kernel: HeatKernel
+}
+
+/**
+ * Spherical cone kernel. Each sample adds dt scaled by a smooth angular weight,
+ * so cells accumulate a dwell-weight in seconds rather than normalized probability.
+ */
+export class HeatKernel {
+  readonly w: number
+  readonly h: number
+  readonly radiusRad: number
+  private readonly cosR: number
+  private readonly oneMinusCos: number
+  private readonly rowTheta: Float64Array
+  private readonly rowSin: Float64Array
+  private readonly rowCos: Float64Array
+  private readonly colCos: Float64Array
+  private readonly colSin: Float64Array
+  private readonly scratchIdx: Int32Array
+  private readonly scratchWeight: Float32Array
+
+  constructor(w: number, h: number, radiusDeg: number) {
+    this.w = w
+    this.h = h
+    this.radiusRad = clamp(radiusDeg, 0.5, 45) * DEG
+    this.cosR = Math.cos(this.radiusRad)
+    this.oneMinusCos = 1 - this.cosR
+    this.rowTheta = new Float64Array(h)
+    this.rowSin = new Float64Array(h)
+    this.rowCos = new Float64Array(h)
+    for (let r = 0; r < h; r += 1) {
+      const theta = ((r + 0.5) / h) * Math.PI
+      this.rowTheta[r] = theta
+      this.rowSin[r] = Math.sin(theta)
+      this.rowCos[r] = Math.cos(theta)
+    }
+    this.colCos = new Float64Array(w)
+    this.colSin = new Float64Array(w)
+    for (let c = 0; c < w; c += 1) {
+      const phi = ((c + 0.5) / w) * Math.PI * 2 - Math.PI
+      this.colCos[c] = Math.cos(phi)
+      this.colSin[c] = Math.sin(phi)
+    }
+    this.scratchIdx = new Int32Array(w * h)
+    this.scratchWeight = new Float32Array(w * h)
+  }
+
+  deposit(target: Float32Array, x: number, y: number, z: number, amount: number): void {
+    const { w, h, cosR, oneMinusCos, rowSin, rowCos, rowTheta, colCos, colSin } = this
+    const theta = Math.acos(clamp(z, -1, 1))
+    const sinT = Math.sin(theta)
+    const cosT = Math.cos(theta)
+    const phi = Math.atan2(y, x)
+    const cosPhi = Math.cos(phi)
+    const sinPhi = Math.sin(phi)
+    const row0 = Math.round((theta / Math.PI) * (h - 1))
+    const rowSpan = Math.ceil((this.radiusRad / Math.PI) * h) + 2
+    const col0 = Math.round(((phi + Math.PI) / (Math.PI * 2)) * w) % w
+    const scratchIdx = this.scratchIdx
+    const scratchWeight = this.scratchWeight
+    let count = 0
+    let sum = 0
+
+    for (let dr = -rowSpan; dr <= rowSpan; dr += 1) {
+      const row = row0 + dr
+      if (row < 0 || row >= h) continue
+      const thetaC = rowTheta[row]
+      const sinC = rowSin[row]
+      const cosC = rowCos[row]
+      const denom = sinT * sinC
+      const numerator = cosR - cosT * cosC
+      let maxDphi: number
+
+      if (denom < 1e-12) {
+        if (numerator > 0) continue
+        maxDphi = Math.PI
+      } else {
+        const ratio = numerator / denom
+        if (ratio <= -1) maxDphi = Math.PI
+        else if (ratio >= 1) continue
+        else maxDphi = Math.acos(ratio)
+      }
+
+      let colStart = 0
+      let colCount = w
+      if (maxDphi < Math.PI - 1e-7) {
+        const span = Math.ceil((maxDphi / (Math.PI * 2)) * w) + 1
+        if (span * 2 + 1 < w) {
+          colStart = (col0 - span + w * 2) % w
+          colCount = span * 2 + 1
+        }
+      }
+      for (let k = 0; k < colCount; k += 1) {
+        const col = (colStart + k) % w
+        const cosDphi = colCos[col] * cosPhi + colSin[col] * sinPhi
+        const dot = sinT * sinC * cosDphi + cosT * cosC
+        if (dot < cosR - 1e-9) continue
+        const q = clamp((1 - dot) / oneMinusCos, 0, 1)
+        const weight = (1 - q) * (1 - q)
+        if (weight <= 0) continue
+        scratchIdx[count] = row * w + col
+        scratchWeight[count] = weight
+        count += 1
+        sum += weight
+      }
+    }
+
+    if (count === 0 || sum <= 0) {
+      const row = clamp(row0, 0, h - 1)
+      const col = clamp(col0, 0, w - 1)
+      target[row * w + col] += amount
+      return
+    }
+
+    for (let i = 0; i < count; i += 1) {
+      target[scratchIdx[i]] += scratchWeight[i] * amount
+    }
+  }
+}
+
+function buildKernel(neighborhoodDeg: number): HeatKernel {
+  return new HeatKernel(HEAT_W, HEAT_H, neighborhoodDeg)
+}
+
+export function computeDwellStats(heat: Float32Array, w: number, h: number): DwellStats {
+  let totalArea = 0
+  let coveredArea = 0
+  let maxDwell = 0
+  let weightedSum = 0
+  for (let r = 0; r < h; r += 1) {
+    const area = Math.sin(((r + 0.5) / h) * Math.PI)
+    totalArea += area * w
+    const rowOffset = r * w
+    for (let c = 0; c < w; c += 1) {
+      const value = heat[rowOffset + c]
+      if (value > 0) {
+        coveredArea += area
+        weightedSum += value * area
+        if (value > maxDwell) maxDwell = value
+      }
+    }
+  }
+  const meanCovered = coveredArea > 0 ? weightedSum / coveredArea : 0
+  return {
+    coverage: totalArea > 0 ? (coveredArea / totalArea) * 100 : 0,
+    maxDwell,
+    peakMean: meanCovered > 0 ? maxDwell / meanCovered : 0,
+  }
+}
+
+interface BuildInput {
+  duration: number
+  dt: number
+  neighborhoodDeg: number
+  single?: SingleConfig
+  dual?: DualConfig
+}
+
+function prepareSamples(duration: number, requestedDt: number) {
+  const raw = Math.floor(duration / Math.max(requestedDt, 1e-5)) + 1
+  if (raw <= MAX_SAMPLES) {
+    return {
+      n: Math.max(2, raw),
+      dt: duration / Math.max(1, raw - 1),
+      capped: false,
+    }
+  }
+  const n = MAX_SAMPLES
+  return { n, dt: duration / (n - 1), capped: true }
+}
+
+function recordResidual(prefix: Float64Array, index: number): number {
+  const base = index * 3
+  return Math.sqrt(prefix[base] ** 2 + prefix[base + 1] ** 2 + prefix[base + 2] ** 2) / (index + 1)
+}
+
+function finalize(
+  mode: AxisMode,
+  positions: Float32Array,
+  prefix: Float64Array,
+  heat: Float32Array,
+  snapshots: Float32Array[],
+  snapshotIndices: number[],
+  kernel: HeatKernel,
+  meta: SimulationMeta,
+): SimulationData {
+  const finalStats = computeDwellStats(heat, kernel.w, kernel.h)
+  return {
+    mode,
+    duration: meta.duration,
+    dt: meta.dt,
+    sampleCount: meta.sampleCount,
+    positions,
+    prefix,
+    heatFinal: heat,
+    heatSnapshots: snapshots,
+    snapshotIndices,
+    finalStats,
+    finalResidual: recordResidual(prefix, meta.sampleCount - 1),
+    meta,
+    kernel,
+  }
+}
+
+export function buildSingleSimulation(input: BuildInput): SimulationData {
+  const cfg = input.single
+  if (!cfg) throw new Error('buildSingleSimulation requires single config')
+  const duration = Math.max(0.5, input.duration)
+  const { n, dt, capped } = prepareSamples(duration, input.dt)
+  const kernel = buildKernel(input.neighborhoodDeg)
+  const positions = new Float32Array(n * 3)
+  const prefix = new Float64Array(n * 3)
+  const heat = new Float32Array(kernel.w * kernel.h)
+  const snapshots: Float32Array[] = [new Float32Array(kernel.w * kernel.h)]
+  const snapshotIndices: number[] = [-1]
+  const stride = Math.max(1, Math.ceil(n / SNAPSHOT_TARGET))
+  const omega = Math.max(1e-6, cfg.omega)
+  const targetAngle = Math.max(
+    0,
+    cfg.inputMode === 'angle' ? cfg.turns * ONE_TURN : omega * cfg.activeDuration,
+  )
+  const plannedActiveDuration = targetAngle / omega
+  const actualActiveDuration = Math.min(duration, plannedActiveDuration)
+  const sign = cfg.direction === 'cw' ? 1 : -1
+  let sx = 0
+  let sy = 0
+  let sz = 0
+  let lastSnapshotIndex = -1
+
+  for (let i = 0; i < n; i += 1) {
+    const t = i * dt
+    const angle = Math.min(omega * t, targetAngle)
+    const g = applyMat(rotY(sign * angle), G0)
+    const off = i * 3
+    positions[off] = g[0]
+    positions[off + 1] = g[1]
+    positions[off + 2] = g[2]
+    sx += g[0]
+    sy += g[1]
+    sz += g[2]
+    prefix[off] = sx
+    prefix[off + 1] = sy
+    prefix[off + 2] = sz
+    kernel.deposit(heat, g[0], g[1], g[2], dt)
+
+    if ((i + 1) % stride === 0 || i === n - 1) {
+      if (lastSnapshotIndex !== i) {
+        snapshots.push(heat.slice())
+        snapshotIndices.push(i)
+        lastSnapshotIndex = i
+      }
+    }
+  }
+
+  const finalAngle = Math.min(targetAngle, omega * duration)
+  const meta: SimulationMeta = {
+    mode: 'single',
+    duration,
+    requestedDt: input.dt,
+    dt,
+    sampleCount: n,
+    capped,
+    neighborhoodDeg: input.neighborhoodDeg,
+    heatW: kernel.w,
+    heatH: kernel.h,
+    omega,
+    direction: cfg.direction,
+    inputMode: cfg.inputMode,
+    targetAngleRad: targetAngle,
+    plannedActiveDuration,
+    actualActiveDuration,
+    holdDuration: Math.max(0, duration - actualActiveDuration),
+    finalAngleRad: finalAngle,
+    finalTurns: finalAngle / ONE_TURN,
+  }
+
+  return finalize('single', positions, prefix, heat, snapshots, snapshotIndices, kernel, meta)
+}
+
+export function buildDualSimulation(input: BuildInput): SimulationData {
+  const cfg = input.dual
+  if (!cfg) throw new Error('buildDualSimulation requires dual config')
+  const duration = Math.max(0.5, input.duration)
+  const { n, dt, capped } = prepareSamples(duration, input.dt)
+  const kernel = buildKernel(input.neighborhoodDeg)
+  const positions = new Float32Array(n * 3)
+  const prefix = new Float64Array(n * 3)
+  const heat = new Float32Array(kernel.w * kernel.h)
+  const snapshots: Float32Array[] = [new Float32Array(kernel.w * kernel.h)]
+  const snapshotIndices: number[] = [-1]
+  const stride = Math.max(1, Math.ceil(n / SNAPSHOT_TARGET))
+  const omega1 = Math.max(1e-6, cfg.omega1)
+  const signedRatio =
+    Math.sign(cfg.ratio || 1) * Math.max(1e-5, Math.abs(cfg.ratio))
+  const omega2 =
+    cfg.speedMode === 'ratio' ? cfg.omega1 * signedRatio : cfg.omega2
+  let sx = 0
+  let sy = 0
+  let sz = 0
+  let lastSnapshotIndex = -1
+
+  for (let i = 0; i < n; i += 1) {
+    const t = i * dt
+    const rotation = matMul(rotZ(omega1 * t), rotY(omega2 * t))
+    const g = applyMat(rotation, G0)
+    const off = i * 3
+    positions[off] = g[0]
+    positions[off + 1] = g[1]
+    positions[off + 2] = g[2]
+    sx += g[0]
+    sy += g[1]
+    sz += g[2]
+    prefix[off] = sx
+    prefix[off + 1] = sy
+    prefix[off + 2] = sz
+    kernel.deposit(heat, g[0], g[1], g[2], dt)
+
+    if ((i + 1) % stride === 0 || i === n - 1) {
+      if (lastSnapshotIndex !== i) {
+        snapshots.push(heat.slice())
+        snapshotIndices.push(i)
+        lastSnapshotIndex = i
+      }
+    }
+  }
+
+  const meta: SimulationMeta = {
+    mode: 'dual',
+    duration,
+    requestedDt: input.dt,
+    dt,
+    sampleCount: n,
+    capped,
+    neighborhoodDeg: input.neighborhoodDeg,
+    heatW: kernel.w,
+    heatH: kernel.h,
+    omega1,
+    omega2,
+    ratio: omega2 / omega1,
+    speedMode: cfg.speedMode,
+    outerTurns: (omega1 * duration) / ONE_TURN,
+    innerTurns: (omega2 * duration) / ONE_TURN,
+  }
+
+  return finalize('dual', positions, prefix, heat, snapshots, snapshotIndices, kernel, meta)
+}
+
+export function indexAtTime(sim: SimulationData, t: number): number {
+  return clamp(Math.floor(t / sim.dt + 1e-9), 0, sim.sampleCount - 1)
+}
+
+export function residualAtTime(sim: SimulationData, t: number): number {
+  const index = indexAtTime(sim, t)
+  return recordResidual(sim.prefix, index)
+}
+
+export function residualAtIndex(sim: SimulationData, index: number): number {
+  return recordResidual(sim.prefix, clamp(index, 0, sim.sampleCount - 1))
+}
+
+export function turnsAtTime(
+  sim: SimulationData,
+  t: number,
+): { single: number; outer: number; inner: number } {
+  if (sim.mode === 'single') {
+    const omega = sim.meta.omega ?? 0
+    const target = sim.meta.targetAngleRad ?? 0
+    return {
+      single: Math.min(omega * t, target) / ONE_TURN,
+      outer: 0,
+      inner: 0,
+    }
+  }
+  return {
+    single: 0,
+    outer: ((sim.meta.omega1 ?? 0) * t) / ONE_TURN,
+    inner: ((sim.meta.omega2 ?? 0) * t) / ONE_TURN,
+  }
+}
+
+export function centrifugalForSingle(single: SingleConfig, eccentricityMm: number): number {
+  const rM = Math.max(0, eccentricityMm) / 1000
+  return (rM * single.omega * single.omega) / 9.80665
+}
+
+export function centrifugalForDual(dual: DualConfig, eccentricityMm: number): number {
+  const rM = Math.max(0, eccentricityMm) / 1000
+  const omega2 =
+    dual.speedMode === 'ratio' ? dual.omega1 * dual.ratio : dual.omega2
+  const omegaEff = Math.hypot(dual.omega1, omega2)
+  return (rM * omegaEff * omegaEff) / 9.80665
+}

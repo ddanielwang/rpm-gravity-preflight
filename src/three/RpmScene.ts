@@ -1,0 +1,827 @@
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { Line2 } from 'three/addons/lines/Line2.js'
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
+import {
+  computeDwellStats,
+  indexAtTime,
+  type DwellStats,
+  type SimulationData,
+} from '../physics/simulation'
+import { clamp, physicalToThree } from '../physics/math'
+import type { LayerState, ViewPreset } from '../types'
+
+const SPHERE_RADIUS = 1.58
+const MAX_STEPS_PER_UPDATE = 8192
+const TEXTURE_INTERVAL_MS = 32
+const STATS_INTERVAL_MS = 160
+const MAX_PATH_VERTICES = 9000
+const LUT_SIZE = 1024
+
+const PALETTE: ReadonlyArray<{ at: number; color: readonly [number, number, number] }> = [
+  { at: 0.0, color: [255, 246, 218] },
+  { at: 0.14, color: [255, 230, 153] },
+  { at: 0.32, color: [255, 190, 82] },
+  { at: 0.5, color: [250, 133, 47] },
+  { at: 0.68, color: [224, 76, 37] },
+  { at: 0.84, color: [157, 32, 24] },
+  { at: 0.95, color: [112, 22, 15] },
+  { at: 1.0, color: [54, 12, 8] },
+] as const
+
+function buildLut(): Uint8Array {
+  const lut = new Uint8Array(LUT_SIZE * 4)
+  for (let i = 0; i < LUT_SIZE; i += 1) {
+    const t = i / (LUT_SIZE - 1)
+    let lo = PALETTE[0]
+    let hi = PALETTE[PALETTE.length - 1]
+    for (let s = 0; s < PALETTE.length - 1; s += 1) {
+      if (t >= PALETTE[s].at && t <= PALETTE[s + 1].at) {
+        lo = PALETTE[s]
+        hi = PALETTE[s + 1]
+        break
+      }
+    }
+    const span = Math.max(1e-6, hi.at - lo.at)
+    const f = clamp((t - lo.at) / span, 0, 1)
+    const r = Math.round(lo.color[0] + (hi.color[0] - lo.color[0]) * f)
+    const g = Math.round(lo.color[1] + (hi.color[1] - lo.color[1]) * f)
+    const b = Math.round(lo.color[2] + (hi.color[2] - lo.color[2]) * f)
+    const alpha = i === 0 ? 0 : Math.round(255 * clamp(0.14 + 0.86 * t, 0, 1))
+    const off = i * 4
+    lut[off] = r
+    lut[off + 1] = g
+    lut[off + 2] = b
+    lut[off + 3] = alpha
+  }
+  return lut
+}
+
+const HEAT_LUT = buildLut()
+
+const VIEW_DIRECTIONS: Record<ViewPreset, [number, number, number]> = {
+  oblique: [3.75, 2.45, 4.25],
+  front: [5.2, 0.55, 1.6],
+  side: [1.6, 0.55, 5.2],
+  north: [0.16, 1, 0.16],
+  south: [0.16, -1, 0.16],
+}
+
+function createUvSphere(radius: number, widthSegments = 96, heightSegments = 64) {
+  const positions: number[] = []
+  const normals: number[] = []
+  const uvs: number[] = []
+  const indices: number[] = []
+
+  for (let iy = 0; iy <= heightSegments; iy += 1) {
+    const v = iy / heightSegments
+    const theta = v * Math.PI
+    const sinTheta = Math.sin(theta)
+    const cosTheta = Math.cos(theta)
+    for (let ix = 0; ix <= widthSegments; ix += 1) {
+      const u = ix / widthSegments
+      const phi = u * Math.PI * 2 - Math.PI
+      const px = sinTheta * Math.cos(phi)
+      const py = sinTheta * Math.sin(phi)
+      const pz = cosTheta
+      const [tx, ty, tz] = physicalToThree([px, py, pz])
+      positions.push(tx * radius, ty * radius, tz * radius)
+      normals.push(tx, ty, tz)
+      uvs.push(u, v)
+    }
+  }
+
+  for (let iy = 0; iy < heightSegments; iy += 1) {
+    for (let ix = 0; ix < widthSegments; ix += 1) {
+      const a = iy * (widthSegments + 1) + ix
+      const b = a + widthSegments + 1
+      const c = a + 1
+      const d = b + 1
+      indices.push(a, b, d, a, d, c)
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  geometry.setIndex(indices)
+  geometry.computeBoundingSphere()
+  return geometry
+}
+
+function createLatLongGrid(): THREE.LineSegments {
+  const positions: number[] = []
+  const radius = SPHERE_RADIUS * 1.006
+  const latSegments = 72
+  const lats = [-60, -30, 0, 30, 60]
+  for (const lat of lats) {
+    const theta = ((90 - lat) * Math.PI) / 180
+    const st = Math.sin(theta)
+    const ct = Math.cos(theta)
+    for (let i = 0; i < latSegments; i += 1) {
+      const p1 = (i / latSegments) * Math.PI * 2 - Math.PI
+      const p2 = ((i + 1) / latSegments) * Math.PI * 2 - Math.PI
+      for (const phi of [p1, p2]) {
+        const [x, y, z] = physicalToThree([
+          st * Math.cos(phi),
+          st * Math.sin(phi),
+          ct,
+        ])
+        positions.push(x * radius, y * radius, z * radius)
+      }
+    }
+  }
+  const meridians = 12
+  const merSegments = 48
+  for (let m = 0; m < meridians; m += 1) {
+    const phi = (m / meridians) * Math.PI * 2 - Math.PI
+    for (let i = 0; i < merSegments; i += 1) {
+      const t1 = (i / merSegments) * Math.PI
+      const t2 = ((i + 1) / merSegments) * Math.PI
+      for (const theta of [t1, t2]) {
+        const [x, y, z] = physicalToThree([
+          Math.sin(theta) * Math.cos(phi),
+          Math.sin(theta) * Math.sin(phi),
+          Math.cos(theta),
+        ])
+        positions.push(x * radius, y * radius, z * radius)
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  return new THREE.LineSegments(
+    geometry,
+    new THREE.LineBasicMaterial({
+      color: 0x6d93a4,
+      transparent: true,
+      opacity: 0.13,
+      depthWrite: false,
+    }),
+  )
+}
+
+function createEquator() {
+  const points: THREE.Vector3[] = []
+  const radius = SPHERE_RADIUS * 1.01
+  for (let i = 0; i <= 160; i += 1) {
+    const phi = (i / 160) * Math.PI * 2
+    const [x, y, z] = physicalToThree([Math.cos(phi), Math.sin(phi), 0])
+    points.push(new THREE.Vector3(x * radius, y * radius, z * radius))
+  }
+  const geometry = new THREE.BufferGeometry().setFromPoints(points)
+  return new THREE.LineLoop(
+    geometry,
+    new THREE.LineBasicMaterial({
+      color: 0xffc06a,
+      transparent: true,
+      opacity: 0.36,
+      depthWrite: false,
+    }),
+  )
+}
+
+function makeTextSprite(text: string, color: string): THREE.Sprite {
+  const canvas = document.createElement('canvas')
+  canvas.width = 128
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')!
+  ctx.clearRect(0, 0, 128, 128)
+  ctx.font = '600 54px ui-monospace, SFMono-Regular, Menlo, monospace'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = color
+  ctx.fillText(text, 64, 68)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  const material = new THREE.SpriteMaterial({
+    map: texture,
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.8,
+  })
+  const sprite = new THREE.Sprite(material)
+  sprite.scale.set(0.28, 0.28, 1)
+  return sprite
+}
+
+function makeGlowTexture(color: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 128
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')!
+  const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
+  gradient.addColorStop(0, color)
+  gradient.addColorStop(0.18, color)
+  gradient.addColorStop(0.42, color.replace('1)', '0.45)'))
+  gradient.addColorStop(1, color.replace('1)', '0)'))
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, 128, 128)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}
+
+function createAxes(): THREE.Group {
+  const group = new THREE.Group()
+  const axisLength = SPHERE_RADIUS * 1.25
+  const specs: Array<{ dir: [number, number, number]; color: number; label: string; labelColor: string }> = [
+    { dir: [1, 0, 0], color: 0x7695a9, label: 'X', labelColor: '#9db6c5' },
+    { dir: [0, 1, 0], color: 0x50c8bd, label: 'Y', labelColor: '#7fe4d9' },
+    { dir: [0, 0, 1], color: 0xe6a45d, label: 'Z', labelColor: '#ffc987' },
+  ]
+  for (const spec of specs) {
+    const positive = physicalToThree(spec.dir)
+    const negative = positive.map((v) => -v) as [number, number, number]
+    const lineGeometry = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(negative[0] * axisLength, negative[1] * axisLength, negative[2] * axisLength),
+      new THREE.Vector3(positive[0] * axisLength, positive[1] * axisLength, positive[2] * axisLength),
+    ])
+    const material = new THREE.LineBasicMaterial({
+      color: spec.color,
+      transparent: true,
+      opacity: 0.2,
+      depthWrite: false,
+    })
+    group.add(new THREE.Line(lineGeometry, material))
+    const sprite = makeTextSprite(spec.label, spec.labelColor)
+    sprite.position.set(
+      positive[0] * (axisLength + 0.16),
+      positive[1] * (axisLength + 0.16),
+      positive[2] * (axisLength + 0.16),
+    )
+    group.add(sprite)
+    const dot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.018, 10, 10),
+      new THREE.MeshBasicMaterial({ color: spec.color, transparent: true, opacity: 0.75 }),
+    )
+    dot.position.set(
+      positive[0] * (axisLength + 0.02),
+      positive[1] * (axisLength + 0.02),
+      positive[2] * (axisLength + 0.02),
+    )
+    group.add(dot)
+  }
+  return group
+}
+
+function createArrow(accent: number) {
+  const group = new THREE.Group()
+  const material = new THREE.MeshBasicMaterial({
+    color: accent,
+    transparent: true,
+    opacity: 0.95,
+    depthWrite: false,
+    depthTest: false,
+  })
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 1, 8), material)
+  const glow = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.019, 0.019, 1, 8),
+    new THREE.MeshBasicMaterial({
+      color: accent,
+      transparent: true,
+      opacity: 0.12,
+      depthWrite: false,
+      depthTest: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  )
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 14), material)
+  cone.position.y = 0.5
+  shaft.renderOrder = 8
+  glow.renderOrder = 7
+  cone.renderOrder = 8
+  group.add(shaft, glow, cone)
+  return { group, shaft, glow, cone }
+}
+
+export class RpmScene {
+  private container: HTMLElement
+  private timeSource: () => number
+  private renderer: THREE.WebGLRenderer
+  private scene: THREE.Scene
+  private camera: THREE.PerspectiveCamera
+  private controls: OrbitControls
+  private accent: number
+  private accentCss: string
+  private heatMesh: THREE.Mesh
+  private heatTexture: THREE.DataTexture
+  private heatPixels: Uint8Array
+  private heatGrid: Float32Array
+  private heatNormMax = 1
+  private pathLine: Line2
+  private pathMaterial: LineMaterial
+  private marker: THREE.Mesh
+  private markerGlow: THREE.Sprite
+  private arrow: ReturnType<typeof createArrow>
+  private arrowGroup: THREE.Group
+  private sceneGroup: THREE.Group
+  private sim: SimulationData | null = null
+  private appliedIndex = -1
+  private targetIndex = -1
+  private pathStride = 1
+  private pathVertexCount = 0
+  private currentStats: DwellStats = { coverage: 0, maxDwell: 0, peakMean: 0 }
+  private lastTextureAt = 0
+  private lastStatsAt = 0
+  private heatDirty = true
+  private textureSize = { w: 0, h: 0 }
+  private raf = 0
+  private resizeObserver: ResizeObserver
+  private viewTarget: THREE.Vector3 | null = null
+  private viewDirection = new THREE.Vector3(...VIEW_DIRECTIONS.oblique).normalize()
+  private lastAutoDistance = 0
+  private layers: LayerState = { heat: true, path: true, vector: true }
+  private width = 1
+  private height = 1
+  private disposed = false
+  private onInteraction = () => {
+    this.viewTarget = null
+  }
+
+  constructor(container: HTMLElement, accent: number, timeSource: () => number) {
+    this.container = container
+    this.timeSource = timeSource
+    this.accent = accent
+    this.accentCss = `#${accent.toString(16).padStart(6, '0')}`
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance',
+    })
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    this.renderer.setClearColor(0x000000, 0)
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace
+    this.renderer.domElement.className = 'rpm-canvas'
+    container.appendChild(this.renderer.domElement)
+
+    this.scene = new THREE.Scene()
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120)
+    this.camera.position.copy(this.viewDirection).multiplyScalar(9)
+    this.camera.lookAt(0, 0, 0)
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement)
+    this.controls.enablePan = false
+    this.controls.enableDamping = true
+    this.controls.dampingFactor = 0.075
+    this.controls.rotateSpeed = 0.72
+    this.controls.zoomSpeed = 0.82
+    this.controls.minDistance = 4.2
+    this.controls.maxDistance = 16
+    this.controls.target.set(0, 0, 0)
+    this.controls.addEventListener('start', this.onInteraction)
+
+    this.scene.add(new THREE.AmbientLight(0x9bb6c4, 0.72))
+    const key = new THREE.DirectionalLight(0xffdfb3, 2.1)
+    key.position.set(4.2, 6.5, 3.4)
+    this.scene.add(key)
+    const rim = new THREE.DirectionalLight(0x45aab0, 1.35)
+    rim.position.set(-5, -2.5, -4)
+    this.scene.add(rim)
+    const fill = new THREE.DirectionalLight(0x7b9cba, 0.55)
+    fill.position.set(0, 2, -5)
+    this.scene.add(fill)
+
+    this.sceneGroup = new THREE.Group()
+    this.scene.add(this.sceneGroup)
+
+    const baseGeometry = createUvSphere(SPHERE_RADIUS)
+    const base = new THREE.Mesh(
+      baseGeometry,
+      new THREE.MeshStandardMaterial({
+        color: 0x0b1720,
+        roughness: 0.72,
+        metalness: 0.16,
+        emissive: 0x06131b,
+        emissiveIntensity: 0.55,
+      }),
+    )
+    this.sceneGroup.add(base)
+    this.sceneGroup.add(createLatLongGrid())
+    this.sceneGroup.add(createEquator())
+    this.sceneGroup.add(createAxes())
+
+    const heatGeometry = createUvSphere(SPHERE_RADIUS * 1.004)
+    this.heatPixels = new Uint8Array(4 * 4)
+    this.heatGrid = new Float32Array(4)
+    this.heatTexture = new THREE.DataTexture(this.heatPixels, 2, 2, THREE.RGBAFormat)
+    this.heatTexture.colorSpace = THREE.SRGBColorSpace
+    this.heatTexture.magFilter = THREE.LinearFilter
+    this.heatTexture.minFilter = THREE.LinearFilter
+    this.heatTexture.wrapS = THREE.RepeatWrapping
+    this.heatTexture.wrapT = THREE.ClampToEdgeWrapping
+    this.heatTexture.generateMipmaps = false
+    this.heatTexture.needsUpdate = true
+    this.heatMesh = new THREE.Mesh(
+      heatGeometry,
+      new THREE.MeshBasicMaterial({
+        map: this.heatTexture,
+        transparent: true,
+        opacity: 0.97,
+        depthWrite: false,
+        side: THREE.FrontSide,
+      }),
+    )
+    this.heatMesh.renderOrder = 2
+    this.sceneGroup.add(this.heatMesh)
+
+    const atmosphere = new THREE.Mesh(
+      new THREE.SphereGeometry(SPHERE_RADIUS * 1.035, 64, 32),
+      new THREE.MeshBasicMaterial({
+        color: 0x327f88,
+        transparent: true,
+        opacity: 0.045,
+        side: THREE.BackSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    )
+    this.sceneGroup.add(atmosphere)
+
+    this.marker = new THREE.Mesh(
+      new THREE.SphereGeometry(0.038, 18, 18),
+      new THREE.MeshBasicMaterial({ color: this.accent }),
+    )
+    this.marker.renderOrder = 4
+    this.sceneGroup.add(this.marker)
+
+    const glowTexture = makeGlowTexture(this.hexToRgba(this.accentCss, 1))
+    this.markerGlow = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: glowTexture,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        opacity: 0.9,
+      }),
+    )
+    this.markerGlow.scale.set(0.36, 0.36, 1)
+    this.markerGlow.renderOrder = 5
+    this.sceneGroup.add(this.markerGlow)
+
+    this.arrow = createArrow(this.accent)
+    this.arrowGroup = this.arrow.group
+    this.arrowGroup.visible = false
+    this.sceneGroup.add(this.arrowGroup)
+
+    const origin = new THREE.Mesh(
+      new THREE.SphereGeometry(0.025, 12, 12),
+      new THREE.MeshBasicMaterial({ color: 0xd8e7ef, transparent: true, opacity: 0.55 }),
+    )
+    this.sceneGroup.add(origin)
+
+    const isDualAccent = this.accent === 0x5dd8ca
+    this.pathMaterial = new LineMaterial({
+      color: this.accent,
+      linewidth: isDualAccent ? 1.2 : 2.0,
+      transparent: true,
+      opacity: isDualAccent ? 0.4 : 0.78,
+      depthWrite: true,
+      worldUnits: false,
+    })
+    this.pathMaterial.resolution.set(400, 500)
+    this.pathLine = new Line2(new LineGeometry(), this.pathMaterial)
+    this.pathLine.frustumCulled = false
+    this.pathLine.renderOrder = 3
+    this.sceneGroup.add(this.pathLine)
+
+    this.resizeObserver = new ResizeObserver(() => this.resize())
+    this.resizeObserver.observe(container)
+    this.resize()
+    this.lastAutoDistance = this.framingDistance()
+    this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost)
+
+    this.lastStatsAt = 0
+    this.lastTextureAt = 0
+    this.raf = requestAnimationFrame(this.loop)
+  }
+
+  private handleContextLost = (event: Event) => {
+    event.preventDefault()
+  }
+
+  private hexToRgba(hex: string, alpha: number): string {
+    const clean = hex.replace('#', '')
+    const r = parseInt(clean.slice(0, 2), 16)
+    const g = parseInt(clean.slice(2, 4), 16)
+    const b = parseInt(clean.slice(4, 6), 16)
+    return `rgba(${r},${g},${b},${alpha})`
+  }
+
+  private resize() {
+    if (this.disposed) return
+    const rect = this.container.getBoundingClientRect()
+    const width = Math.max(1, Math.round(rect.width))
+    const height = Math.max(1, Math.round(rect.height))
+    this.width = width
+    this.height = height
+    this.renderer.setSize(width, height, true)
+    this.camera.aspect = width / height
+    this.camera.updateProjectionMatrix()
+    this.pathMaterial.resolution.set(width, height)
+    this.applyAutoFraming()
+    if (width > 2 && height > 2) {
+      this.renderer.render(this.scene, this.camera)
+    }
+  }
+
+  setSimulation(sim: SimulationData) {
+    this.sim = sim
+    this.heatNormMax = Math.max(1e-9, sim.finalStats.maxDwell)
+    this.textureSize = { w: sim.kernel.w, h: sim.kernel.h }
+    this.heatGrid = new Float32Array(sim.kernel.w * sim.kernel.h)
+    this.heatPixels = new Uint8Array(sim.kernel.w * sim.kernel.h * 4)
+    this.heatTexture.dispose()
+    this.heatTexture = new THREE.DataTexture(
+      this.heatPixels,
+      sim.kernel.w,
+      sim.kernel.h,
+      THREE.RGBAFormat,
+    )
+    this.heatTexture.colorSpace = THREE.SRGBColorSpace
+    this.heatTexture.magFilter = THREE.LinearFilter
+    this.heatTexture.minFilter = THREE.LinearFilter
+    this.heatTexture.wrapS = THREE.RepeatWrapping
+    this.heatTexture.wrapT = THREE.ClampToEdgeWrapping
+    this.heatTexture.generateMipmaps = false
+    this.heatTexture.needsUpdate = true
+    const material = this.heatMesh.material as THREE.MeshBasicMaterial
+    material.map = this.heatTexture
+    material.needsUpdate = true
+
+    const stride = Math.max(1, Math.ceil(sim.sampleCount / MAX_PATH_VERTICES))
+    const indices: number[] = []
+    for (let i = 0; i < sim.sampleCount; i += stride) indices.push(i)
+    if (indices[indices.length - 1] !== sim.sampleCount - 1) indices.push(sim.sampleCount - 1)
+    const mapped = new Float32Array(indices.length * 3)
+    for (let k = 0; k < indices.length; k += 1) {
+      const i = indices[k]
+      const off = i * 3
+      const out = k * 3
+      const [x, y, z] = physicalToThree([
+        sim.positions[off],
+        sim.positions[off + 1],
+        sim.positions[off + 2],
+      ])
+      mapped[out] = x * SPHERE_RADIUS * 1.012
+      mapped[out + 1] = y * SPHERE_RADIUS * 1.012
+      mapped[out + 2] = z * SPHERE_RADIUS * 1.012
+    }
+    this.pathStride = stride
+    this.pathVertexCount = indices.length
+    const geometry = new LineGeometry()
+    geometry.setPositions(mapped)
+    geometry.instanceCount = 0
+    this.pathLine.geometry.dispose()
+    this.pathLine.geometry = geometry
+    this.pathLine.visible = this.layers.path
+    if (this.accent === 0x5dd8ca) {
+      this.pathMaterial.opacity = Math.min(0.42, Math.max(0.14, (6000 / sim.sampleCount) * 0.42))
+    }
+
+    this.appliedIndex = -1
+    this.targetIndex = -1
+    this.currentStats = { coverage: 0, maxDwell: 0, peakMean: 0 }
+    this.heatDirty = true
+    this.lastTextureAt = 0
+    this.lastStatsAt = 0
+    this.marker.visible = true
+    this.arrowGroup.visible = this.layers.vector
+    this.updateFromTime(this.timeSource(), true)
+  }
+
+  setLayers(layers: LayerState) {
+    this.layers = layers
+    this.heatMesh.visible = layers.heat
+    this.pathLine.visible = layers.path
+    this.arrowGroup.visible = layers.vector && this.appliedIndex >= 0
+  }
+
+  setView(view: ViewPreset) {
+    this.viewDirection.set(...VIEW_DIRECTIONS[view]).normalize()
+    const distance = this.framingDistance()
+    this.lastAutoDistance = distance
+    this.viewTarget = this.viewDirection.clone().multiplyScalar(distance)
+  }
+
+  private framingDistance(): number {
+    const aspect = Math.max(0.25, this.width / Math.max(1, this.height))
+    const halfFov = Math.tan((this.camera.fov * Math.PI) / 360)
+    const vertical = SPHERE_RADIUS / (halfFov * 0.82)
+    const horizontal = SPHERE_RADIUS / (halfFov * aspect * 0.8)
+    return clamp(Math.max(vertical, horizontal), 4.6, 15.5)
+  }
+
+  private applyAutoFraming() {
+    const current = this.camera.position.length()
+    const distance = this.framingDistance()
+    const shouldFit =
+      this.lastAutoDistance === 0 ||
+      Math.abs(current - this.lastAutoDistance) < 0.45 ||
+      current < distance * 0.82
+    if (!shouldFit) return
+    const direction = current > 1e-6
+      ? this.camera.position.clone().normalize()
+      : this.viewDirection.clone()
+    this.camera.position.copy(direction.multiplyScalar(distance))
+    this.lastAutoDistance = distance
+  }
+
+  getStats(): DwellStats {
+    return this.currentStats
+  }
+
+  private findSnapshot(index: number): { grid: Float32Array; index: number } {
+    const sim = this.sim!
+    for (let i = sim.snapshotIndices.length - 1; i >= 0; i -= 1) {
+      if (sim.snapshotIndices[i] <= index) {
+        return { grid: sim.heatSnapshots[i], index: sim.snapshotIndices[i] }
+      }
+    }
+    return { grid: new Float32Array(sim.kernel.w * sim.kernel.h), index: -1 }
+  }
+
+  private rebuildHeatTo(index: number) {
+    const sim = this.sim!
+    if (index < 0) {
+      this.heatGrid.fill(0)
+      this.appliedIndex = -1
+      this.heatDirty = true
+      return
+    }
+    const snapshot = this.findSnapshot(index)
+    this.heatGrid.set(snapshot.grid)
+    this.appliedIndex = snapshot.index
+    const end = index
+    for (let i = this.appliedIndex + 1; i <= end; i += 1) {
+      const off = i * 3
+      sim.kernel.deposit(
+        this.heatGrid,
+        sim.positions[off],
+        sim.positions[off + 1],
+        sim.positions[off + 2],
+        sim.dt,
+      )
+    }
+    this.appliedIndex = end
+    this.heatDirty = true
+  }
+
+  private applyHeatTo(index: number) {
+    if (!this.sim) return
+    if (index < this.appliedIndex || index - this.appliedIndex > MAX_STEPS_PER_UPDATE) {
+      this.rebuildHeatTo(index)
+      return
+    }
+    if (index === this.appliedIndex) return
+    const sim = this.sim
+    for (let i = this.appliedIndex + 1; i <= index; i += 1) {
+      const off = i * 3
+      sim.kernel.deposit(
+        this.heatGrid,
+        sim.positions[off],
+        sim.positions[off + 1],
+        sim.positions[off + 2],
+        sim.dt,
+      )
+    }
+    this.appliedIndex = index
+    this.heatDirty = true
+  }
+
+  private updateHeatTexture() {
+    if (!this.sim || !this.heatDirty) return
+    const { w, h } = this.sim.kernel
+    if (this.textureSize.w !== w || this.textureSize.h !== h) return
+    const pixels = this.heatPixels
+    const heat = this.heatGrid
+    const max = this.heatNormMax
+    const invMax = 1 / max
+    for (let i = 0; i < heat.length; i += 1) {
+      const value = heat[i]
+      const off = i * 4
+      if (value <= 0) {
+        pixels[off] = 0
+        pixels[off + 1] = 0
+        pixels[off + 2] = 0
+        pixels[off + 3] = 0
+        continue
+      }
+      const norm = clamp(value * invMax, 0, 1)
+      const shaped = Math.pow(norm, 0.42)
+      let index = Math.floor(shaped * (LUT_SIZE - 1))
+      if (index < 1) index = 1
+      const lutOff = index * 4
+      pixels[off] = HEAT_LUT[lutOff]
+      pixels[off + 1] = HEAT_LUT[lutOff + 1]
+      pixels[off + 2] = HEAT_LUT[lutOff + 2]
+      pixels[off + 3] = HEAT_LUT[lutOff + 3]
+    }
+    this.heatTexture.needsUpdate = true
+    this.heatDirty = false
+    this.lastTextureAt = performance.now()
+  }
+
+  private updateFromTime(time: number, force = false) {
+    if (!this.sim) return
+    const index = indexAtTime(this.sim, time)
+    if (index !== this.targetIndex || force) {
+      this.targetIndex = index
+      this.applyHeatTo(index)
+      const visibleVertices = Math.min(
+        this.pathVertexCount,
+        Math.floor(index / this.pathStride) + 1,
+      )
+      this.pathLine.geometry.instanceCount = Math.max(0, visibleVertices - 1)
+      this.pathLine.visible = this.layers.path
+      this.updateMarker(index, time)
+    }
+    const now = performance.now()
+    if (this.heatDirty && (force || now - this.lastTextureAt >= TEXTURE_INTERVAL_MS)) {
+      this.updateHeatTexture()
+    }
+    if (force || now - this.lastStatsAt >= STATS_INTERVAL_MS) {
+      this.currentStats = computeDwellStats(
+        this.heatGrid,
+        this.sim.kernel.w,
+        this.sim.kernel.h,
+      )
+      this.lastStatsAt = now
+    }
+  }
+
+  private updateMarker(index: number, time: number) {
+    if (!this.sim) return
+    const off = index * 3
+    const [x, y, z] = physicalToThree([
+      this.sim.positions[off],
+      this.sim.positions[off + 1],
+      this.sim.positions[off + 2],
+    ])
+    const dir = new THREE.Vector3(x, y, z).normalize()
+    const position = dir.clone().multiplyScalar(SPHERE_RADIUS * 1.004)
+    this.marker.position.copy(position.multiplyScalar(1.008))
+    this.markerGlow.position.copy(this.marker.position)
+    const pulse = 1 + Math.sin(time * 0.55) * 0.08
+    this.markerGlow.scale.set(0.36 * pulse, 0.36 * pulse, 1)
+    this.marker.visible = true
+    const length = SPHERE_RADIUS * 0.95
+    this.arrowGroup.visible = this.layers.vector
+    if (this.layers.vector) {
+      this.arrow.shaft.scale.y = length * 0.92
+      this.arrow.shaft.position.y = (length * 0.92) / 2
+      this.arrow.glow.scale.y = length * 0.92
+      this.arrow.glow.position.y = (length * 0.92) / 2
+      this.arrow.cone.position.y = length * 0.92 + 0.055
+      this.arrowGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir)
+    }
+  }
+
+  private animateCamera() {
+    if (!this.viewTarget) return
+    this.camera.position.lerp(this.viewTarget, 0.14)
+    this.controls.target.lerp(new THREE.Vector3(0, 0, 0), 0.16)
+    if (this.camera.position.distanceTo(this.viewTarget) < 0.01) {
+      this.camera.position.copy(this.viewTarget)
+      this.viewTarget = null
+    }
+  }
+
+  private loop = () => {
+    if (this.disposed) return
+    this.raf = requestAnimationFrame(this.loop)
+    if (this.width < 2 || this.height < 2) return
+    this.animateCamera()
+    this.controls.update()
+    if (this.sim) this.updateFromTime(this.timeSource())
+    this.renderer.render(this.scene, this.camera)
+  }
+
+  dispose() {
+    this.disposed = true
+    cancelAnimationFrame(this.raf)
+    this.resizeObserver.disconnect()
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost)
+    this.controls.removeEventListener('start', this.onInteraction)
+    this.controls.dispose()
+    this.scene.traverse((object) => {
+      const mesh = object as THREE.Mesh
+      if (mesh.geometry) mesh.geometry.dispose()
+      const material = (object as THREE.Mesh).material
+      if (Array.isArray(material)) {
+        for (const item of material) item.dispose()
+      } else if (material) {
+        const maybeMap = material as THREE.MeshBasicMaterial
+        if (maybeMap.map) maybeMap.map.dispose()
+        material.dispose()
+      }
+    })
+    this.heatTexture.dispose()
+    this.renderer.dispose()
+    this.renderer.domElement.remove()
+  }
+}
+

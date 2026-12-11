@@ -1,0 +1,142 @@
+import { useEffect, useRef, useState, type MutableRefObject } from 'react'
+import { useI18n } from '../i18n'
+import { RpmScene } from '../three/RpmScene'
+import {
+  residualAtTime,
+  turnsAtTime,
+  type SimulationData,
+} from '../physics/simulation'
+import type { LayerState, ViewPreset } from '../types'
+import { Icon } from './Icon'
+
+const ACCENTS = { single: 0xffb35c, dual: 0x5dd8ca } as const
+
+interface SphereViewProps {
+  mode: 'single' | 'dual'
+  sim: SimulationData
+  timeRef: MutableRefObject<number>
+  currentTime: number
+  view: ViewPreset
+  layers: LayerState
+  sceneRef: MutableRefObject<RpmScene | null>
+  hidden?: boolean
+}
+
+export function SphereView({
+  mode,
+  sim,
+  timeRef,
+  currentTime,
+  view,
+  layers,
+  sceneRef,
+  hidden = false,
+}: SphereViewProps) {
+  const { t, num } = useI18n()
+  const mountRef = useRef<HTMLDivElement | null>(null)
+  const [error, setError] = useState(false)
+  const initialLayers = useRef(layers)
+  const initialView = useRef(view)
+
+  useEffect(() => {
+    const container = mountRef.current
+    if (!container) return
+    let scene: RpmScene | null = null
+    try {
+      scene = new RpmScene(container, ACCENTS[mode], () => timeRef.current)
+      scene.setLayers(initialLayers.current)
+      scene.setView(initialView.current)
+      sceneRef.current = scene
+    } catch (err) {
+      console.error('WebGL scene failed', err)
+      setError(true)
+    }
+    return () => {
+      if (sceneRef.current === scene) sceneRef.current = null
+      scene?.dispose()
+    }
+    // The WebGL context is intentionally created only when the mode changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode])
+
+  useEffect(() => {
+    sceneRef.current?.setSimulation(sim)
+  }, [sim, sceneRef])
+
+  useEffect(() => {
+    sceneRef.current?.setView(view)
+  }, [view, sceneRef])
+
+  useEffect(() => {
+    sceneRef.current?.setLayers(layers)
+  }, [layers, sceneRef])
+
+  const residual = residualAtTime(sim, currentTime)
+  const turns = turnsAtTime(sim, currentTime)
+  const maxDwell = sim.finalStats.maxDwell
+  const isSingle = mode === 'single'
+
+  return (
+    <article
+      className={`sphere-card ${mode} ${hidden ? 'is-hidden' : ''}`}
+      aria-label={isSingle ? t('stage.singleTitle') : t('stage.dualTitle')}
+    >
+      <div className="sphere-head">
+        <div className="sphere-heading">
+          <span className="sphere-tag">{isSingle ? t('stage.singleTag') : t('stage.dualTag')}</span>
+          <h3>{isSingle ? t('stage.singleTitle') : t('stage.dualTitle')}</h3>
+          <p>{isSingle ? t('stage.singleSub') : t('stage.dualSub')}</p>
+        </div>
+        <div className="sphere-now">
+          <span className="sphere-now-label">{t('stage.residualLive')}</span>
+          <strong>{num(residual, 3)}</strong>
+          <span className="sphere-now-unit">g</span>
+        </div>
+      </div>
+
+      <div className="sphere-stage">
+        <div ref={mountRef} className="three-mount" />
+        {error ? (
+          <div className="webgl-error">
+            <Icon name="alert" size={22} />
+            <p>{t('stage.webglError')}</p>
+          </div>
+        ) : null}
+
+        <div className="sphere-time-readout">
+          <span className="readout-kicker">{t('stage.currentTime')}</span>
+          <span className="readout-time">{num(currentTime, 2)} s</span>
+          <span className="readout-divider" />
+          <span className="readout-turns">
+            {isSingle
+              ? t('stage.turnSingle', { value: num(turns.single, 2) })
+              : t('stage.turnDual', {
+                  outer: num(turns.outer, 2),
+                  inner: num(turns.inner, 2),
+                })}
+          </span>
+        </div>
+
+        <div className="sphere-drag-hint">
+          <Icon name="orbit" size={13} />
+          <span>{t('stage.dragHint')}</span>
+        </div>
+
+        {!layers.heat ? <div className="layer-off-pill">{t('stage.heatOff')}</div> : null}
+
+        <div className="colorbar" title={t('stage.colorbarHint')}>
+          <div className="colorbar-head">
+            <span>{t('stage.colorbarLabel')}</span>
+            <span className="colorbar-unit">s</span>
+          </div>
+          <div className="colorbar-gradient" />
+          <div className="colorbar-ticks">
+            <span>0</span>
+            <span>{num(maxDwell / 2, 1)}</span>
+            <span>{num(maxDwell, 1)}</span>
+          </div>
+        </div>
+      </div>
+    </article>
+  )
+}

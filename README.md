@@ -1,0 +1,997 @@
+# RPM Gravity Preflight
+
+**English:** A bilingual, browser-based 3D pre-flight simulator for Random Positioning Machines. It predicts gravity-direction trajectories, dwell heat, residual-gravity convergence, centrifugal acceleration and sampling risk before a real experiment begins.
+
+**中文：** 面向随机定位机（RPM）的浏览器端中英双语三维实验前预测工具。在真实实验开始前，预测重力方向轨迹、停留热力、残余重力收敛、离心加速度与采样风险。
+
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
+[![Three.js](https://img.shields.io/badge/Three.js-r187-000000?logo=three.js&logoColor=white)](https://threejs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)](https://vite.dev)
+[![WebGL 2](https://img.shields.io/badge/WebGL-2-990000)](https://www.khronos.org/webgl/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+**Repository:** [https://github.com/ddanielwang/rpm-gravity-preflight](https://github.com/ddanielwang/rpm-gravity-preflight)  
+**Clone:** `git clone https://github.com/ddanielwang/rpm-gravity-preflight.git`  
+**Status:** v1.0.0 · pre-release  
+**Runtime:** static SPA · no backend · local-only computation  
+**License:** MIT © 2026 Duaner Daniel Wang / ddanielwang
+
+| English UI | Chinese UI / 中文界面 |
+|:---:|:---:|
+| ![English UI](docs/preview-en.png) | ![中文界面](docs/preview-zh.png) |
+
+---
+
+## Contents / 目录
+
+1. [Overview / 项目定位](#overview)
+2. [Features / 功能特性](#features)
+3. [Quick Start / 快速开始](#quick-start)
+4. [Project Structure / 项目结构](#structure)
+5. [Architecture / 技术架构](#architecture)
+6. [Physics and Mathematics / 物理与数学模型](#physics)
+7. [Heat and Performance / 热力与性能](#performance)
+8. [Internationalization / 国际化设计](#i18n)
+9. [Presets / 预设场景](#presets)
+10. [Reports and Export / 报告与导出](#reports)
+11. [Interaction, Shortcuts and Accessibility / 交互、快捷键与可访问性](#interaction)
+12. [Quality Verification / 质量验证](#quality)
+13. [Deployment / 部署](#deployment)
+14. [Known Limitations / 已知边界](#limitations)
+15. [Contributing / 贡献](#contributing)
+16. [License / 许可](#license)
+17. [Third-Party Dependencies / 第三方依赖](#third-party)
+
+---
+
+<a id="overview"></a>
+## 1. Overview / 项目定位
+
+**English**
+
+RPM Gravity Preflight is a completely client-side pre-flight prediction and visualization application. It does not control hardware and does not replace metrology calibration. It converts rotation parameters into observable, comparable and exportable evidence about the gravity-direction distribution.
+
+It is designed for:
+
+- rapid screening and parameter rehearsal of RPM / clinostat protocols;
+- comparing the directional-averaging capability of single-axis and dual-axis schedules;
+- early identification of centrifugal, sampling and speed-ratio resonance risks;
+- 3D explanation for lab meetings, supplementary material and teaching;
+- rejecting unsuitable duration, speed-ratio or angular-speed combinations before occupying the instrument.
+
+It is explicitly not intended for:
+
+- closed-loop RPM control, condition monitoring or safety interlocks;
+- metrology-grade gravity measurement, accelerometer calibration or uncertainty evaluation;
+- complete modeling of fluid effects, vibration, motor backlash, active sample response or biological effects;
+- clinical, production or regulatory compliance conclusions.
+
+**中文**
+
+RPM Gravity Preflight 是一个完全运行在浏览器中的实验前预测与可视化应用。它不控制硬件，也不替代计量校准；它把“旋转参数”转换为可观察、可比较、可导出的重力方向分布证据。
+
+它适合：
+
+- RPM / 回转器实验方案的快速筛选与参数预演；
+- 单轴与双轴旋转方向平均能力的对比；
+- 离心加速度、采样步长、速比共振等工程风险的早期识别；
+- 组会、论文补充材料与教学中的三维解释；
+- 在真正占用设备之前，排除明显不合理的时长、速比或角速度组合。
+
+它明确不承担：
+
+- 实际 RPM 的闭环控制、状态监测或安全联锁；
+- 计量级重力测量、加速度计标定或不确定度评定；
+- 流体、振动、电机回差、样品主动响应或生物学效应的完整建模；
+- 临床、生产或法规用途的合规结论。
+
+---
+
+<a id="features"></a>
+## 2. Features / 功能特性
+
+**English**
+
+- **Strict SO(3) rigid-body rotation**: 3×3 orthogonal matrix composition, with no angle-addition shortcuts.
+- **Single-axis mode**: starts at `+Z` about the fixed `+Y` axis; clockwise / counter-clockwise; 1/4, 3/4, 1 turn, arbitrary turns (0.05–100) or a custom spin duration.
+- **Dual-axis mode**: outer `+Z` and inner `+Y` at constant rates; strict 1:1, deterministic irrational 1:√2, custom signed ratio and independent angular rates.
+- **Synchronized twin-sphere comparison**: single and dual modes share one timeline; compare side-by-side or expand either sphere.
+- **Animated path growth**: trajectory, current marker, instantaneous vector `g_body(t)` and dwell heat grow together.
+- **Warm dwell palette**: pale ivory, warm yellow, amber, orange, deep red and darkest warm brown; darker always means more accumulated dwell.
+- **Fixed heat scale**: normalization uses the full-run peak, so colours deepen monotonically instead of jumping when the current maximum changes.
+- **Live diagnostics**: neighborhood coverage, maximum local dwell, peak-to-mean ratio, residual gravity `|ḡ(t)|`, accumulated turns, arc per sample and centrifugal acceleration.
+- **Convergence chart**: a single SVG compares single- and dual-axis residual gravity and highlights the current playhead.
+- **Physics and sampling warnings**: centrifugal acceleration, single-axis residual, partial arcs, post-sweep hold, rational resonance, insufficient coverage and pole accumulation.
+- **Reproducible presets**: 1/4 turn, 3/4 turn, full turn, 1:1 closed loop, 1:√2, 1800 s dense coverage and a high-speed centrifuge check.
+- **Complete bilingual UI**: every label, 3D HUD, colourbar, chart, warning, modal, preset and exported report follows the selected language in real time.
+- **Bilingual reports**: JSON data or plain-text summary; JSON keeps canonical English field names while descriptions and summaries use the selected language.
+- **Full interaction**: drag-to-orbit, scroll-to-zoom, six view presets, play/pause/replay, draggable timeline, 0.25×–50× speed and three layer toggles.
+- **Responsive and accessible**: three-column desktop, two-column tablet, single-column mobile; keyboard shortcuts, accessible labels, reduced-motion fallback and a localized WebGL failure message.
+- **No randomness**: trajectories, heat and diagnostics are fully deterministic.
+- **Frontend-only and privacy-friendly**: no backend, accounts, analytics or external APIs. Parameters and reports never leave the browser.
+
+**中文**
+
+- **严格 SO(3) 刚体旋转**：使用 3×3 正交矩阵合成，不做角度加减近似。
+- **单轴模式**：绕固定 `+Y` 轴从 `+Z` 出发；支持顺时针 / 逆时针；1/4、3/4、1 圈、任意自定义圈数（0.05–100）或自定义旋转时长。
+- **双轴模式**：外轴 `+Z`、内轴 `+Y` 恒速合成；支持严格同速 1:1、确定性无理数 1:√2、自定义有符号速比与双轴独立角速度。
+- **同步双球对比**：单轴与双轴共享同一条播放时间轴；支持并排、单轴放大、双轴放大。
+- **动态轨迹生长**：轨迹线、当前方向标记、从球心出发的瞬时矢量 `g_body(t)` 与停留热力同步生长。
+- **暖色系停留热力**：从浅暖象牙、鹅黄、暖橙、深红到最深暖暗红棕；颜色越深始终表示累计停留越久。
+- **固定色标**：热力归一化使用全程峰值，播放时颜色只会持续加深，不会因为当前最大值变化而回跳。
+- **实时诊断**：邻域覆盖率、最大局部停留、峰值/均值比、残余重力 `|ḡ(t)|`、累计圈数、采样弧长与离心加速度。
+- **收敛折线图**：同一张 SVG 图比较单轴与双轴时间平均残余重力，并高亮当前播放头。
+- **物理与采样提示**：离心加速度、单轴残余、部分圆弧、扫描后保持、速比共振、覆盖不足与极点累积等。
+- **可复现预设**：1/4 圈、3/4 圈、整圈、1:1 闭环、1:√2、1800 s 长时覆盖与高转速离心检查。
+- **完整中英双语**：所有标签、3D HUD、色标、图表、警示、弹窗、预设与导出报告都随语言实时切换。
+- **双语报告**：支持 JSON 数据或纯文本摘要；JSON 使用规范英文字段名，描述与摘要使用当前语言。
+- **完整交互**：鼠标拖拽旋转、滚轮缩放、六种视角、播放/暂停/重播、可拖拽进度条、0.25×–50× 倍速与三个图层开关。
+- **响应式与可访问性**：桌面三栏、平板双栏、手机单栏；键盘快捷键、可访问标签、减少动效降级与本地化 WebGL 失败提示。
+- **无随机性**：轨迹、热力与诊断完全确定。
+- **纯前端与隐私友好**：无后端、无账号、无分析脚本、无外部 API；参数与报告不会离开浏览器。
+
+#### Parameter ranges and defaults / 参数范围与默认值
+
+| Parameter | Range | Default |
+| --- | --- | --- |
+| Simulation duration | 1–1800 s | 60 s |
+| Time step Δt | 0.002–0.2 s | 0.01 s |
+| Sample offset r | 0–100 mm | 20 mm |
+| Neighborhood radius | 2–30° | 10° |
+| Single-axis turns | 0.05–100 turns | 0.25 turn |
+| Single-axis spin duration | 1–1800 s | 60 s |
+| Single-axis angular speed | 0.1–400 °/s (unit-converted) | 1.5 °/s |
+| Dual-axis ratio ω₂/ω₁ | −5 to 5 | √2 |
+| Dual-axis outer ω₁ | 0.1–400 °/s | 120 °/s |
+| Dual-axis inner ω₂ | 0.1–400 °/s (independent mode) | 169.706 °/s |
+| Angular speed unit | °/s, rpm, rad/s | °/s |
+
+| 参数 | 范围 | 默认值 |
+| --- | --- | --- |
+| 仿真时长 | 1–1800 s | 60 s |
+| 时间步长 Δt | 0.002–0.2 s | 0.01 s |
+| 样本偏心距 r | 0–100 mm | 20 mm |
+| 邻域角半径 | 2–30° | 10° |
+| 单轴旋转圈数 | 0.05–100 圈 | 0.25 圈 |
+| 单轴旋转时长 | 1–1800 s | 60 s |
+| 单轴角速度 | 0.1–400 °/s（按当前单位换算） | 1.5 °/s |
+| 双轴速比 ω₂/ω₁ | −5 至 5 | √2 |
+| 双轴外轴 ω₁ | 0.1–400 °/s | 120 °/s |
+| 双轴内轴 ω₂ | 0.1–400 °/s（独立模式） | 169.706 °/s |
+| 角速度单位 | °/s、rpm、rad/s | °/s |
+
+A negative dual-axis ratio counter-rotates the inner axis. Changes that affect the trajectory or heat trigger a debounced 150 ms rebuild and reset the playhead to 0 s; unit and offset changes only affect display and the centrifugal estimate.
+
+双轴速比为负值时，内轴反向旋转。影响轨迹或热力的参数变更会触发 150 ms 防抖重建，并从 0 s 重置播放头；单位与偏心距仅影响显示和离心估算，不重建轨迹。
+
+---
+
+<a id="quick-start"></a>
+## 3. Quick Start / 快速开始
+
+**English**
+
+Requirements:
+
+- Node.js `^20.19.0` or `>=22.12.0` (required by Vite 8)
+- npm ≥ 10
+- a modern browser with WebGL 2 (current stable Chrome, Edge, Firefox or Safari)
+
+From the repository root:
+
+```bash
+git clone https://github.com/ddanielwang/rpm-gravity-preflight.git
+cd rpm-gravity-preflight
+npm install
+npm run dev
+```
+
+Default URL: [http://127.0.0.1:5173/](http://127.0.0.1:5173/)
+
+Production build and preview:
+
+```bash
+npm run build
+npm run preview
+# http://127.0.0.1:4173/
+```
+
+If `~/.npm` is not writable in your environment:
+
+```bash
+npm install --cache .npm-cache
+```
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the Vite development server with HMR |
+| `npm run build` | Run `tsc --noEmit` and build the static site into `dist/` |
+| `npm run preview` | Preview the production build |
+
+**中文**
+
+环境要求：
+
+- Node.js `^20.19.0` 或 `>=22.12.0`（Vite 8 要求）
+- npm ≥ 10
+- 支持 WebGL 2 的现代浏览器（Chrome、Edge、Firefox、Safari 最新稳定版）
+
+从仓库根目录开始：
+
+```bash
+git clone https://github.com/ddanielwang/rpm-gravity-preflight.git
+cd rpm-gravity-preflight
+npm install
+npm run dev
+```
+
+默认访问地址：[http://127.0.0.1:5173/](http://127.0.0.1:5173/)
+
+生产构建与本地预览：
+
+```bash
+npm run build
+npm run preview
+# http://127.0.0.1:4173/
+```
+
+如果当前环境的 `~/.npm` 缓存不可写：
+
+```bash
+npm install --cache .npm-cache
+```
+
+| 命令 | 作用 |
+| --- | --- |
+| `npm run dev` | 启动 Vite 开发服务器，支持 HMR |
+| `npm run build` | 执行 `tsc --noEmit` 类型检查，并生成 `dist/` |
+| `npm run preview` | 预览生产构建 |
+
+No environment variables, database or server are required. The build output is a static bundle suitable for any static host.
+
+无需环境变量、数据库或服务端。构建产物是纯静态文件，可直接部署到任意静态托管平台。
+
+---
+
+<a id="structure"></a>
+## 4. Project Structure / 项目结构
+
+```text
+rpm-gravity-preflight/
+├─ docs/
+│  ├─ preview-zh.png
+│  └─ preview-en.png
+├─ public/
+│  └─ favicon.svg
+├─ src/
+│  ├─ components/
+│  │  ├─ AnalysisPanel.tsx
+│  │  ├─ ControlPanel.tsx
+│  │  ├─ CoordinateModal.tsx
+│  │  ├─ Header.tsx
+│  │  ├─ Icon.tsx
+│  │  ├─ ResidualChart.tsx
+│  │  ├─ SphereView.tsx
+│  │  ├─ Stage.tsx
+│  │  └─ ui.tsx
+│  ├─ i18n/
+│  │  ├─ en.ts
+│  │  ├─ index.tsx
+│  │  └─ zh.ts
+│  ├─ physics/
+│  │  ├─ math.ts
+│  │  └─ simulation.ts
+│  ├─ three/
+│  │  └─ RpmScene.ts
+│  ├─ App.tsx
+│  ├─ main.tsx
+│  ├─ presets.ts
+│  ├─ report.ts
+│  ├─ styles.css
+│  ├─ types.ts
+│  └─ warnings.ts
+├─ index.html
+├─ package.json
+├─ package-lock.json
+├─ tsconfig.json
+├─ vite.config.ts
+├─ LICENSE
+└─ README.md
+```
+
+**English**
+
+| File | Responsibility |
+| --- | --- |
+| `src/App.tsx` | Parameter state, shared playback clock, preset application and report orchestration |
+| `src/physics/math.ts` | `Mat3`, SO(3) multiplication, `Ry` / `Rz`, physical-to-Three.js coordinate mapping |
+| `src/physics/simulation.ts` | Trajectory sampling, spherical dwell kernel, snapshots, prefix sums, diagnostics, centrifugal estimate |
+| `src/three/RpmScene.ts` | Per-sphere scene, heat texture, path line, marker, vector arrow, camera framing |
+| `src/components/Stage.tsx` | Twin-sphere stage, view presets, transport bar, layer state |
+| `src/components/AnalysisPanel.tsx` | Live diagnostics, convergence chart, warnings, report entry points |
+| `src/components/ControlPanel.tsx` | Parameters, unit switching, preset cards, sampling metadata |
+| `src/i18n/zh.ts` | Complete Chinese dictionary; source of truth for keys |
+| `src/i18n/en.ts` | Complete English dictionary, enforced by `Record<keyof Dict, string>` |
+| `src/report.ts` | Localized JSON / TXT generation and download |
+| `src/warnings.ts` | Warning generation, severity, bilingual localization |
+| `src/styles.css` | Visual system, responsive layout, motion and accessibility fallbacks |
+
+**中文**
+
+| 文件 | 说明 |
+| --- | --- |
+| `src/App.tsx` | 参数状态、共享播放时钟、预设应用、报告导出编排 |
+| `src/physics/math.ts` | `Mat3`、SO(3) 矩阵乘法、`Ry` / `Rz`、物理坐标到 Three.js 坐标的映射 |
+| `src/physics/simulation.ts` | 轨迹采样、球面热力核、快照、前缀和、诊断指标、离心估算 |
+| `src/three/RpmScene.ts` | 单个 3D 球场景、热力纹理、轨迹线、当前标记、矢量箭头、相机取景 |
+| `src/components/Stage.tsx` | 双球舞台、视角切换、播放控制条、图层状态 |
+| `src/components/AnalysisPanel.tsx` | 实时诊断表、收敛图、物理提示、报告入口 |
+| `src/components/ControlPanel.tsx` | 参数控制台、单位切换、预设卡片、采样信息 |
+| `src/i18n/zh.ts` | 中文完整字典，键的唯一来源 |
+| `src/i18n/en.ts` | 英文完整字典，由 `Record<keyof Dict, string>` 强制对齐 |
+| `src/report.ts` | 当前语言 JSON / TXT 报告生成与下载 |
+| `src/warnings.ts` | 警示生成、严重级别、双语本地化 |
+| `src/styles.css` | 完整视觉系统、响应式布局、动效与可访问性降级 |
+
+---
+
+<a id="architecture"></a>
+## 5. Architecture / 技术架构
+
+```mermaid
+flowchart LR
+    A["Parameter state<br/>global · single · dual"] --> B["Simulation builder<br/>150 ms debounce"]
+    B --> C["SO(3) trajectory<br/>Float32Array"]
+    B --> D["Dwell heat grid<br/>360 × 180 + snapshots"]
+    C --> E["Three.js twin spheres<br/>WebGL 2"]
+    D --> E
+    F["Shared playback clock<br/>timeRef · speed"] --> E
+    C --> G["Residual prefix sums<br/>Float64Array"]
+    D --> H["Live diagnostics<br/>coverage · dwell · peak/mean"]
+    G --> H
+    B --> I["Physics warnings<br/>sampling · centrifugal · resonance"]
+    H --> J["Analysis panel<br/>SVG convergence chart"]
+    I --> J
+    J --> K["Localized report<br/>JSON / TXT"]
+```
+
+**English**
+
+- **Vite 8** for development and static build.
+- **React 19** for parameter state, component orchestration and bilingual context.
+- **TypeScript 7** for strict typing, i18n key parity and physics data contracts.
+- **Three.js r187** for two WebGL scenes, spherical texture, trajectory line and vector indicator.
+- **Native SVG** for the convergence chart, with no extra charting dependency.
+- **TypedArray** for trajectories, prefix sums, dwell grid and snapshots.
+
+Data flow:
+
+1. Parameters live in three state groups: `global`, `single` and `dual`.
+2. After a parameter change, the app waits 150 ms and rebuilds both `SimulationData` objects.
+3. The build phase creates the `Float32Array` trajectory, `Float64Array` residual prefix sums, a 360 × 180 dwell grid, about 48 heat snapshots, and final diagnostics.
+4. Two `RpmScene` instances share one `timeRef` playhead and each runs its own RAF render loop.
+5. During playback, each scene applies only newly reached samples, then updates the trajectory line `instanceCount` and instantaneous vector.
+6. The analysis panel refreshes numbers, dwell statistics and the SVG chart at a lower rate, avoiding a full React re-render every frame.
+7. All computation and export happen in the browser; there is no backend, API, database, account or telemetry.
+
+Direct Three.js scene management is used because the application needs precise control over `DataTexture` upload frequency, trajectory instance count, independent cameras, vector visibility and the exact UV-to-heat-grid correspondence.
+
+**中文**
+
+- **Vite 8**：开发与静态构建。
+- **React 19**：参数状态、组件编排、双语上下文。
+- **TypeScript 7**：严格类型检查、i18n 键对齐、物理数据结构约束。
+- **Three.js r187**：双 WebGL 场景、球面纹理、轨迹线、矢量指示器。
+- **原生 SVG**：收敛折线图，无额外图表依赖。
+- **TypedArray**：轨迹、前缀和、热力网格与快照。
+
+数据流：
+
+1. 参数由三组状态构成：`global`、`single`、`dual`。
+2. 参数变化后等待 150 ms 防抖，再重建两套 `SimulationData`。
+3. 构建阶段一次性生成 `Float32Array` 轨迹、`Float64Array` 残余重力前缀和、360 × 180 球面热力网格、约 48 个热力快照与终点诊断。
+4. 两个 `RpmScene` 共享同一个 `timeRef` 播放头，各自运行 RAF 渲染循环。
+5. 播放时，每个场景只增量补算新增样本，然后更新轨迹线 `instanceCount` 与瞬时矢量。
+6. 右侧分析面板以较低频率刷新数字、热力统计和 SVG 曲线，避免每帧重排整个 React 树。
+7. 所有计算与导出都在浏览器完成；没有后端、API、数据库、账号或遥测。
+
+项目直接管理 Three.js 场景，是因为需要精确控制热力 `DataTexture` 更新频率、轨迹实例数、双场景独立相机、矢量可见性，以及自定义球面 UV 与热力网格的逐格对应。
+
+---
+
+<a id="physics"></a>
+## 6. Physics and Mathematics / 物理与数学模型
+
+**English**
+
+The sphere shows the unit gravity direction in the sample frame, `g_body(t)`. `+Z` is north, `−Z` is south, `XY` is the equatorial plane. The visualization starts from `g₀ = (0, 0, 1)`, so every trajectory begins at the top. Coordinates are right-handed. Single-axis clockwise is defined as viewed from the front (`−Y`) toward the origin: the top moves toward screen-right.
+
+Single-axis rotation about the fixed `+Y` axis:
+
+```text
+g_body(t) = Ry(θ(t)) · g₀
+θ(t) = min(ω · t, θ_target)
+```
+
+If the target angle is reached before the run ends, the final attitude is held. Stationary dwell during the hold contributes to heat and residual gravity; the UI raises a post-sweep hold note. The path lies on the `XZ` great circle.
+
+Dual-axis rotation with outer `+Z` and inner `+Y`:
+
+```text
+R(t) = Rz(ω₁t) · Ry(ω₂t)
+g_body(t) = R(t) · g₀
+```
+
+`ω₁` is the outer rate and `ω₂` is the inner rate. The ratio is `ω₂ / ω₁`; a negative ratio counter-rotates the inner axis. The 1:1 preset uses `ω₂/ω₁ = −1` (equal speed, opposite direction) so the closed loop is on the default viewing side. A 1:1 ratio is rational and repeats; 1:√2 is a deterministic irrational ratio producing quasi-periodic, non-closing traversal within a finite run. No `Math.random` is used.
+
+Dwell kernel: the heat grid is 360 × 180. Each sample distributes a smooth cone of weight inside angular radius `R_n`:
+
+```text
+weight = (1 − (1 − cos d) / (1 − cos R_n))²
+```
+
+`d` is the spherical angle between the grid-cell centre and the instantaneous direction. Each sample is weighted by `dt`, so heat represents accumulated dwell weight in seconds rather than a visit count.
+
+Diagnostics:
+
+- **Neighborhood coverage**: area-weighted fraction of the sphere with non-zero dwell weight.
+- **Maximum local dwell**: largest accumulated dwell weight in the heat grid.
+- **Peak-to-mean ratio**: peak cell dwell ÷ area-weighted mean dwell over covered cells.
+- **Residual gravity**:
+
+```text
+|ḡ(t)| = || (1/N) Σ g_body(t_i) ||
+```
+
+Centrifugal and sampling estimates:
+
+```text
+a_c = r · ω_eff²
+ω_eff = ω                  (single axis)
+ω_eff = √(ω₁² + ω₂²)      (dual axis)
+max arc per sample = ω_max · Δt
+```
+
+Above 2° per sample the UI raises a sampling note; above 5° it raises a critical sampling warning. Centrifugal acceleration triggers graduated notes around 3 mg, 30 mg and 100 mg.
+
+Pole dwell is higher because latitude-circle radius contracts with `sin θ`; uniform sampling covers less physical area near the poles. This is a geometric effect, not random noise.
+
+**中文**
+
+球面表示样本坐标系中的单位重力方向 `g_body(t)`。`+Z` 为北极，`−Z` 为南极，`XY` 为赤道平面。可视化采用 `g₀ = (0, 0, 1)` 作为初始参考方向，因此所有轨迹从顶部出发。使用右手坐标系。单轴的顺时针定义为：从正前方向（`−Y`）看向原点时，顶部向屏幕右侧旋转。
+
+单轴绕固定 `+Y` 轴旋转：
+
+```text
+g_body(t) = Ry(θ(t)) · g₀
+θ(t) = min(ω · t, θ_target)
+```
+
+达到目标角度后，若仿真尚未结束，则保持最终姿态。保持阶段的静止停留同样计入热力与残余重力，界面会给出“扫描后保持”提示。轨迹位于 `XZ` 大圆平面内。
+
+双轴外轴 `+Z`、内轴 `+Y`：
+
+```text
+R(t) = Rz(ω₁t) · Ry(ω₂t)
+g_body(t) = R(t) · g₀
+```
+
+`ω₁` 为外轴角速度，`ω₂` 为内轴角速度。速比定义为 `ω₂ / ω₁`；负值表示内轴反向旋转。1:1 预设采用 `ω₂/ω₁ = −1`（同速反向），使闭合环位于默认观察侧。1:1 为有理数速比，路径闭合重复；1:√2 为确定性无理数速比，在有限时间内形成非闭合、拟周期遍历。全程不使用 `Math.random`。
+
+停留热力核：球面网格为 360 × 180。每个时间样本在角半径 `R_n` 内使用平滑锥形权重：
+
+```text
+weight = (1 − (1 − cos d) / (1 − cos R_n))²
+```
+
+其中 `d` 为网格中心与瞬时方向的球面角。每个样本按 `dt` 加权累加，因此热力表示累计停留权重（s），而不是访问次数。
+
+诊断指标：
+
+- **邻域覆盖率**：按球面面积加权，统计停留权重非零的球面比例。
+- **最大局部停留**：热力网格中的最大累计停留权重。
+- **峰值/均值比**：峰值格停留 ÷ 覆盖区面积加权平均停留。
+- **残余重力**：
+
+```text
+|ḡ(t)| = || (1/N) Σ g_body(t_i) ||
+```
+
+离心与采样估算：
+
+```text
+a_c = r · ω_eff²
+ω_eff = ω                  （单轴）
+ω_eff = √(ω₁² + ω₂²)      （双轴）
+每步最大弧长 = ω_max · Δt
+```
+
+每步弧长超过 2° 时触发采样提示，超过 5° 时触发关键采样警示。离心加速度在 3 mg、30 mg、100 mg 等级别触发不同严重程度提示。
+
+极点停留更高，是因为纬线半径随 `sin θ` 收缩；均匀采样在极点附近覆盖的球面面积更小。这是球面几何效应，不是随机噪声。
+
+---
+
+<a id="performance"></a>
+## 7. Heat and Performance / 热力与性能
+
+**English**
+
+Precomputation uses TypedArrays:
+
+- trajectory: `Float32Array`, length `sampleCount × 3`;
+- residual prefix sums: `Float64Array`, enabling O(1) `|ḡ(t)|` queries;
+- heat: `Float32Array`, 360 × 180;
+- snapshots: approximately 48 `Float32Array` copies.
+
+Incremental heat and snapshot restore:
+
+- normal playback processes only newly reached samples;
+- an update is capped at **8,192 samples**; beyond that, the nearest snapshot is restored and at most one snapshot interval is replayed;
+- timeline dragging, duration changes and large jumps never replay the whole run;
+- snapshot density adapts to the sample count.
+
+Render-side optimization:
+
+- the trajectory line uses at most **9,000 vertices**; long runs are decimated in time while heat uses every sample;
+- the heat `DataTexture` updates at roughly **30 Hz**;
+- diagnostics scan at roughly **6 Hz**;
+- the colour scale is fixed to the full-run peak;
+- both spheres share `timeRef` but render in separate scenes.
+
+The run is capped at **320,000** samples. If `duration / dt` exceeds the budget, the effective `Δt` is enlarged automatically and reported in the UI.
+
+Measured performance in headless Chrome with SwiftShader (software WebGL), 1440 × 857 viewport. Real hardware is typically faster.
+
+| Scenario | Duration | Requested Δt | Samples | Build | Playback |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Default 1:√2 comparison | 60 s | 0.01 s | 6,001 | ~0.1 s | 60 FPS |
+| Dense long run | 1800 s | 0.02 s | 90,001 | ~1.1 s | ~60 FPS at 50× |
+
+**中文**
+
+预计算使用 TypedArray：
+
+- 轨迹：`Float32Array`，长度为 `sampleCount × 3`；
+- 残余重力前缀和：`Float64Array`，支持 O(1) 查询任意时刻的 `|ḡ(t)|`；
+- 热力：`Float32Array`，360 × 180；
+- 快照：约 48 个 `Float32Array` 副本。
+
+增量补热与快照恢复：
+
+- 正常播放只处理播放头新增的样本；
+- 单次更新最多 **8192 步**；超过该上限时，从最近快照恢复并补算一个快照间隔；
+- 拖动进度条、切换仿真长度或大幅跳转不会全量重放；
+- 快照数量按样本数自适应。
+
+渲染侧优化：
+
+- 轨迹线最多 **9,000 个顶点**；长时仿真按等时间间隔抽稀，热力仍按完整样本累加；
+- 热力 `DataTexture` 以约 **30 Hz** 更新；
+- 诊断统计以约 **6 Hz** 扫描；
+- 色标固定为全程峰值；
+- 双球共享 `timeRef`，但分别在独立场景中渲染。
+
+单次仿真最多 **320,000** 个样本。如果 `duration / dt` 超过预算，系统自动放大有效 `Δt` 并在界面中报告。
+
+headless Chrome + SwiftShader（软件 WebGL）、1440 × 857 视口下的实测性能如下；实际设备通常更快。
+
+| 场景 | 时长 | 请求 Δt | 样本数 | 构建耗时 | 播放 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 默认 1:√2 对比 | 60 s | 0.01 s | 6,001 | 约 0.1 s | 60 FPS |
+| 长时密集覆盖 | 1800 s | 0.02 s | 90,001 | 约 1.1 s | 50× 约 60 FPS |
+
+---
+
+<a id="i18n"></a>
+## 8. Internationalization / 国际化设计
+
+**English**
+
+- **Single source of truth**: `src/i18n/zh.ts` defines every key and exports the `Dict` type.
+- **Compile-time completeness**: `src/i18n/en.ts` is typed as `Record<keyof Dict, string>`; missing, misspelled or extra keys fail the TypeScript build.
+- **Provider**: `I18nProvider` exposes `t(key, vars)`, `num(value, digits)`, `dateTime(date)`, `setLocale` and `toggleLocale`.
+- **Live switching**: the `中文 / EN` control updates every React component and 3D HUD without reload.
+- **Remembered choice**: stored in `localStorage` under `rpm-gravity-preflight.locale`; default is Chinese.
+- **Numbers and dates**: `Intl.NumberFormat` / `Intl.DateTimeFormat`, using `zh-CN` or `en-US`.
+- **Full coverage**: titles, navigation, parameters, units, slider help, presets, 3D HUD, colourbar, chart axes, legends, diagnostics, warnings, modals, footer and reports come from dictionaries.
+- **Language-neutral symbols**: `X/Y/Z`, `SO(3)`, `g`, `mg`, `Δt`, `ω` and similar notation remain universal.
+- **Localized reports**: JSON field names stay canonical English; `description`, `summary`, `warnings.title`, `warnings.detail` and `severityLabel` use the selected language.
+
+**中文**
+
+- **单一事实来源**：`src/i18n/zh.ts` 定义所有键，并导出 `Dict` 类型。
+- **编译期完整性**：`src/i18n/en.ts` 声明为 `Record<keyof Dict, string>`；漏翻、键名错误或多余键都会使 TypeScript 构建失败。
+- **Provider**：`I18nProvider` 提供 `t(key, vars)`、`num(value, digits)`、`dateTime(date)`、`setLocale` 与 `toggleLocale`。
+- **实时切换**：顶栏 `中文 / EN` 控件无需刷新页面即可更新所有 React 组件与 3D HUD。
+- **记忆选择**：使用 `localStorage`，键为 `rpm-gravity-preflight.locale`，默认中文。
+- **数字与日期**：使用 `Intl.NumberFormat` / `Intl.DateTimeFormat`，中文为 `zh-CN`，英文为 `en-US`。
+- **全量覆盖**：标题、导航、参数、单位、滑块说明、预设、3D HUD、色标、图表坐标轴、图例、诊断、警示、弹窗、页脚与报告均由字典提供。
+- **语言中立符号**：`X/Y/Z`、`SO(3)`、`g`、`mg`、`Δt`、`ω` 等数学/物理符号保持通用。
+- **报告本地化**：JSON 字段名始终为规范英文；`description`、`summary`、`warnings.title`、`warnings.detail` 与 `severityLabel` 使用当前语言。
+
+---
+
+<a id="presets"></a>
+## 9. Presets / 预设场景
+
+**English**
+
+| Preset | Target | Key parameters | Purpose |
+| --- | --- | --- | --- |
+| Single-axis · Top CW 1/4 turn | Single | 90°, 1.5°/s, 60 s | Observe a 90° arc and a clear directional bias |
+| Single-axis · Top CW 3/4 turn | Single | 270°, 4.5°/s, 60 s | Nearly a full turn while retaining residual gravity |
+| Single-axis · Top CW 1 turn | Single | 360°, 6°/s, 60 s | Show a complete great-circle sweep |
+| Dual-axis 1:1 closed loop | Dual | `ω₂/ω₁ = −1`, outer 60°/s, 60 s | Demonstrate rational-ratio closure, repetition and limited coverage |
+| Dual-axis constant 1:√2 | Dual | `ω₂/ω₁ = √2`, outer 120°/s, 60 s | Demonstrate deterministic quasi-periodic coverage and residual convergence |
+| Long-run 1800 s dense coverage | Single + Dual | 1800 s, Δt 0.02 s, outer 30°/s | Validate long-run performance, sample budget and dense coverage |
+| High-speed centrifuge check | Single + Dual | 120 s, Δt 0.05 s, r = 80 mm, outer 240°/s, ratio 1.5 | Trigger centrifugal, sampling and resonance warnings |
+
+Single-axis presets change only single-axis parameters; dual-axis presets change only dual-axis parameters. The long-run and high-speed presets adjust both modes so the comparison remains meaningful. Each preset resets the playhead to 0 s and auto-plays.
+
+**中文**
+
+| 预设 | 作用范围 | 关键参数 | 用途 |
+| --- | --- | --- | --- |
+| 单轴 · 顶部顺时针 1/4 圈 | 单轴 | 90°、1.5°/s、60 s | 观察一段 90° 圆弧与明显的方向偏置 |
+| 单轴 · 顶部顺时针 3/4 圈 | 单轴 | 270°、4.5°/s、60 s | 接近整圈但仍保留残余重力 |
+| 单轴 · 顶部顺时针 1 圈 | 单轴 | 360°、6°/s、60 s | 展示完整大圆扫掠 |
+| 双轴 1:1 闭环 | 双轴 | `ω₂/ω₁ = −1`、外轴 60°/s、60 s | 展示有理数速比的闭合、重复与有限覆盖 |
+| 双轴恒速 1:√2 | 双轴 | `ω₂/ω₁ = √2`、外轴 120°/s、60 s | 展示确定性拟周期覆盖与残余重力收敛 |
+| 长时 1800 s 密集覆盖 | 单轴 + 双轴 | 1800 s、Δt 0.02 s、外轴 30°/s | 验证长时性能、样本预算与密集覆盖 |
+| 高转速离心检查 | 单轴 + 双轴 | 120 s、Δt 0.05 s、r = 80 mm、外轴 240°/s、速比 1.5 | 触发离心、采样与共振警示 |
+
+单轴预设只修改单轴参数；双轴预设只修改双轴参数。长时与高转速预设会同时调整两种模式，以保持对比有意义。所有预设都会把播放头重置到 0 s 并自动播放。
+
+---
+
+<a id="reports"></a>
+## 10. Reports and Export / 报告与导出
+
+**English**
+
+Export entry points:
+
+- header: `Export JSON` and an icon-only text export;
+- analysis panel: `JSON data` and `Text summary`;
+- example filenames:
+
+```text
+rpm-gravity-preflight-report-zh-20261211-194333.json
+rpm-gravity-preflight-summary-en-20261211-194333.txt
+```
+
+Top-level JSON structure:
+
+```json
+{
+  "schema": "rpm-gravity-preflight/1.0",
+  "generatedAt": "ISO-8601 UTC",
+  "locale": "zh-CN | en-US",
+  "language": "zh | en",
+  "playhead_s": 0,
+  "experiment": {},
+  "singleAxis": {},
+  "dualAxis": {},
+  "comparison": {},
+  "warnings": [],
+  "summary": [],
+  "note": "",
+  "_localizationNote": ""
+}
+```
+
+The JSON includes canonical English field names, localized `description` fields, localized warning titles/details/severity labels, final forecasts and at-playhead diagnostics. Numbers are rounded to at most six decimal places on export. The text report contains the parameter summary, single-axis forecast, dual-axis forecast, comparison and verdict, physics/sampling checks, localized summary and disclaimer.
+
+All exports are generated client-side through `Blob`; nothing is uploaded or stored remotely.
+
+**中文**
+
+导出入口：
+
+- 顶栏：`导出 JSON` 与图标式文本导出；
+- 右侧分析面板：`JSON 数据` 与 `文本摘要`；
+- 文件名示例：
+
+```text
+rpm-gravity-preflight-report-zh-20261211-194333.json
+rpm-gravity-preflight-summary-en-20261211-194333.txt
+```
+
+JSON 顶层结构：
+
+```json
+{
+  "schema": "rpm-gravity-preflight/1.0",
+  "generatedAt": "ISO-8601 UTC",
+  "locale": "zh-CN | en-US",
+  "language": "zh | en",
+  "playhead_s": 0,
+  "experiment": {},
+  "singleAxis": {},
+  "dualAxis": {},
+  "comparison": {},
+  "warnings": [],
+  "summary": [],
+  "note": "",
+  "_localizationNote": ""
+}
+```
+
+JSON 使用规范英文字段名、当前语言的 `description` 字段、本地化的警示标题/详情/严重级别标签，以及终点预测和播放头诊断。导出时浮点数最多保留 6 位小数。文本报告包含参数摘要、单轴预测、双轴预测、对比与结论、物理/采样检查、本地化摘要与免责声明。
+
+所有导出均在客户端通过 `Blob` 生成；没有上传或远程存储。
+
+---
+
+<a id="interaction"></a>
+## 11. Interaction, Shortcuts and Accessibility / 交互、快捷键与可访问性
+
+**English**
+
+3D views:
+
+- drag to orbit; scroll to zoom;
+- six view presets: oblique, front, side, north `+Z`, south `−Z`, reset;
+- smooth camera transitions that stop when the user starts dragging.
+
+Playback:
+
+- play / pause; replay;
+- draggable timeline;
+- current seconds, single-axis accumulated turns, dual-axis outer/inner accumulated turns;
+- speed 0.25×, 1×, 5×, 20×, 50×;
+- layers: dwell heat, trajectory, instantaneous vector.
+
+| Key | Action |
+| --- | --- |
+| `Space` | Play / pause |
+| `R` | Replay |
+| `1` | Compare |
+| `2` | Single view |
+| `3` | Dual view |
+
+Shortcuts are ignored inside inputs, text areas, selects and editable content. Controls expose `aria-label`, `aria-pressed` and `aria-expanded`; severity is conveyed by text and icons as well as colour; `prefers-reduced-motion` is respected; WebGL initialization failure shows a localized error.
+
+**中文**
+
+3D 视角：
+
+- 鼠标拖拽旋转；滚轮缩放；
+- 六种视角：斜前侧、正前、侧视、北极 `+Z`、南极 `−Z`、重置；
+- 相机平滑过渡，用户开始拖拽后停止自动过渡。
+
+播放控制：
+
+- 播放 / 暂停；重播；
+- 可拖拽时间进度条；
+- 当前秒数、单轴累计圈数、双轴外轴/内轴累计圈数；
+- 倍速 0.25×、1×、5×、20×、50×；
+- 图层：停留热力、轨迹线、瞬时矢量箭头。
+
+| 快捷键 | 作用 |
+| --- | --- |
+| `Space` | 播放 / 暂停 |
+| `R` | 重播 |
+| `1` | 并排对比 |
+| `2` | 单轴放大 |
+| `3` | 双轴放大 |
+
+输入框、文本域、下拉框或可编辑区域内不会触发快捷键。控件提供 `aria-label`、`aria-pressed` 与 `aria-expanded`；严重程度不只依赖颜色，同时由文字和图标表达；尊重 `prefers-reduced-motion`；WebGL 初始化失败时显示本地化错误提示。
+
+---
+
+<a id="quality"></a>
+## 12. Quality Verification / 质量验证
+
+**English**
+
+Performed checks:
+
+- `npm run build`: TypeScript type-check and Vite production build pass.
+- Browser smoke tests: Chrome 158 headless at 1440 × 857 and 390 × 844.
+- Verified: live language switching, coordinate modal, six views, three stage modes, preset application, layer toggles, timeline scrubbing, speed changes, play/pause/replay and JSON/TXT export.
+- Browser console: 0 runtime exceptions, 0 console errors, 0 missing-i18n warnings.
+- 1800 s / 90,001-sample long run: precompute ~1.1 s; 50× playback ~60 FPS in the test environment.
+- Bilingual JSON and text reports passed parsing and field checks.
+
+This repository does not yet include an automated test suite. Recommended additions: Playwright end-to-end tests, physics unit tests (SO(3) orthogonality, endpoints, residual gravity, heat normalization), performance benchmarks and CI with `npm ci && npm run build`.
+
+**中文**
+
+已执行的质量检查：
+
+- `npm run build`：TypeScript 类型检查 + Vite 生产构建通过。
+- 浏览器冒烟测试：Chrome 158 headless，1440 × 857 与 390 × 844 视口。
+- 已验证：中英实时切换、坐标弹窗、六种视角、三种舞台模式、预设应用、图层开关、时间轴拖动、倍速、播放/暂停/重播、JSON/TXT 导出。
+- 浏览器控制台：0 个运行时异常、0 个 console error、0 个 i18n 缺失键警告。
+- 1800 s / 90,001 样本长时预构建约 1.1 s；50× 播放在测试环境约 60 FPS。
+- 双语 JSON 与文本报告均通过解析与字段检查。
+
+当前仓库未包含自动化测试套件。建议补充 Playwright 端到端测试、物理单元测试（SO(3) 正交性、轨迹端点、残余重力、热力归一化）、性能基准，以及 `npm ci && npm run build` 的 CI。
+
+---
+
+<a id="deployment"></a>
+## 13. Deployment / 部署
+
+**English**
+
+The project is a static SPA with no server routes, APIs or databases.
+
+GitHub Pages for the project subpath `https://ddanielwang.github.io/rpm-gravity-preflight/`:
+
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  base: '/rpm-gravity-preflight/',
+  plugins: [react()],
+})
+```
+
+Then build and publish `dist/` to a `gh-pages` branch or through GitHub Actions. For a custom domain or root-path deployment, restore `base` to `'/'`.
+
+Vercel / Netlify / Cloudflare Pages:
+
+- Build command: `npm run build`
+- Output directory: `dist`
+- No environment variables or server functions are required.
+
+Static file server:
+
+```bash
+npm run build
+npx serve dist
+```
+
+There is no client-side routing, so no SPA fallback rewrite is required.
+
+**中文**
+
+本项目是纯静态 SPA，无服务端路由、API 或数据库。
+
+部署到 GitHub Pages 项目子路径 `https://ddanielwang.github.io/rpm-gravity-preflight/` 时：
+
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  base: '/rpm-gravity-preflight/',
+  plugins: [react()],
+})
+```
+
+然后构建并将 `dist/` 发布到 `gh-pages` 分支，或通过 GitHub Actions 发布。使用自定义域名或根路径部署时，将 `base` 改回 `'/'`。
+
+Vercel / Netlify / Cloudflare Pages：
+
+- 构建命令：`npm run build`
+- 输出目录：`dist`
+- 无需环境变量或服务端函数。
+
+静态文件服务器：
+
+```bash
+npm run build
+npx serve dist
+```
+
+应用没有客户端路由，不需要额外的 SPA fallback 配置。
+
+---
+
+<a id="limitations"></a>
+## 14. Known Limitations / 已知边界
+
+**English**
+
+- **Not a metrology instrument**: results support pre-experiment protocol comparison; they do not replace RPM calibration, accelerometer measurements or safety assessment.
+- **Directional-distribution model**: only the gravity-direction path in the sample frame is modeled; internal stress, fluids, bubbles and tissue response are outside scope.
+- **Centrifugal estimate is order-of-magnitude**: `r · ω_eff²` does not include full rigid-body cross terms, transients or structural compliance.
+- **Hardware non-idealities excluded**: motor backlash, bearing friction, vibration, assembly error and frame deformation are not modeled.
+- **Single-axis hold phase**: after reaching the target angle, the final attitude is held; stationary dwell counts toward heat and can produce a high-dwell endpoint.
+- **Rational ratios**: simple ratios such as 1:1 close and repeat, limiting coverage. This is a physical/geometric result, not a defect.
+- **Sampling dependence**: a large `Δt` can alias the path and heat; the UI warns, but final accuracy depends on user parameters.
+- **Heat is neighborhood weight**: it is not a strict point density; interpret colour and values with the neighborhood angular radius.
+- **Browser dependence**: WebGL 2 is required; mobile devices or software renderers may reduce frame rate.
+- **No full persistence**: only the language choice is stored in `localStorage`; other state returns to defaults on refresh.
+- **Chinese and English only** at present.
+- **Long precompute**: an 1800 s run builds in about 1 s; longer runs or a smaller `Δt` are constrained by the 320,000-sample cap and may trigger an effective-step enlargement note.
+
+**中文**
+
+- **不是计量仪器**：结果用于实验前方案比较，不替代 RPM 校准、加速度计测量或安全评估。
+- **方向分布模型**：只建模重力方向在样本坐标系中的轨迹，不建模样品内部应力、流体、气泡或组织响应。
+- **离心为量级估算**：`r · ω_eff²` 不包含完整刚体动力学中的交叉项、瞬态与结构柔度。
+- **不包含硬件非理想性**：电机回差、轴承摩擦、振动、装配误差、框架变形均未建模。
+- **单轴保持阶段**：达到目标角后保持最终姿态，静止停留计入热力，可能出现高停留终点。
+- **有理数速比**：1:1 等简单有理数速比会闭合重复，覆盖面积有限；这是物理与几何结果，不是缺陷。
+- **采样依赖**：`Δt` 过大时轨迹与热力会出现混叠；界面会提示，但最终精度仍由用户参数决定。
+- **热力为邻域权重**：不是严格点密度；颜色和数值应结合邻域角半径理解。
+- **浏览器依赖**：需要 WebGL 2；移动设备或软件渲染环境可能降低帧率。
+- **无完整持久化**：仅语言写入 `localStorage`，其他状态在刷新后恢复默认。
+- **仅中英双语**：当前不包含其他语言。
+- **长时预构建**：1800 s 预构建约 1 s；更长时长或更小 `Δt` 受 320,000 样本上限约束，并可能触发有效步长放大提示。
+
+---
+
+<a id="contributing"></a>
+## 15. Contributing / 贡献
+
+**English**
+
+Issues and pull requests are welcome. Before submitting:
+
+1. Run `npm run build` to verify type-checking and the production build.
+2. When adding or changing UI copy, update both `src/i18n/zh.ts` and `src/i18n/en.ts`.
+3. When changing physics, document the equations, boundary conditions and validation.
+4. When changing performance-critical code, include before/after build time and playback frame-rate measurements.
+5. Do not introduce random sampling without an explicit randomness description and a seed mechanism.
+
+**中文**
+
+欢迎通过 Issue 或 Pull Request 提交改进。提交前请：
+
+1. 运行 `npm run build`，确保类型检查与生产构建通过；
+2. 新增或修改 UI 文案时，同时更新 `src/i18n/zh.ts` 与 `src/i18n/en.ts`；
+3. 修改物理模型时，说明公式、边界条件与验证方式；
+4. 修改性能相关代码时，附上构建耗时与播放帧率的前后对比；
+5. 不在代码中加入随机采样，除非同时提供明确的随机性说明与种子机制。
+
+---
+
+<a id="license"></a>
+## 16. License / 许可
+
+**English**
+
+MIT License. Copyright © 2026 Duaner Daniel Wang / ddanielwang.
+
+This project is released under the MIT License. See [LICENSE](LICENSE) for the full text.
+
+**中文**
+
+MIT License。版权归属于 Duaner Daniel Wang / ddanielwang，年份 2026。
+
+本项目采用 MIT License 发布，完整文本见 [LICENSE](LICENSE)。
+
+---
+
+<a id="third-party"></a>
+## 17. Third-Party Dependencies / 第三方依赖
+
+**English**
+
+The project relies on the following packages:
+
+- [React](https://react.dev) — MIT
+- [Three.js](https://threejs.org) — MIT
+- [Vite](https://vite.dev) — MIT
+- [TypeScript](https://www.typescriptlang.org) — Apache-2.0
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react) — MIT
+
+See each package or repository for the complete license text.
+
+**中文**
+
+本项目依赖以下软件包：
+
+- [React](https://react.dev) — MIT
+- [Three.js](https://threejs.org) — MIT
+- [Vite](https://vite.dev) — MIT
+- [TypeScript](https://www.typescriptlang.org) — Apache-2.0
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react) — MIT
+
+各依赖的完整许可文本见其 npm 包或官方仓库。
+
+---
+
+**Repository:** [https://github.com/ddanielwang/rpm-gravity-preflight](https://github.com/ddanielwang/rpm-gravity-preflight)  
+**Issues:** [https://github.com/ddanielwang/rpm-gravity-preflight/issues](https://github.com/ddanielwang/rpm-gravity-preflight/issues)  
+**License:** [MIT](LICENSE) · © 2026 Duaner Daniel Wang / ddanielwang
