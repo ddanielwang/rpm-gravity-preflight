@@ -125,7 +125,7 @@ function warningList(
 }
 
 export function createReport(input: ReportInput, i18n: I18nValue): RpmReport {
-  const { t, num, locale, localeTag, dateTime } = i18n
+  const { t, num, locale, localeTag } = i18n
   const { global, singleConfig, dualConfig, single, dual } = input
   const rawWarnings = warningList(global, singleConfig, dualConfig, single, dual)
   const warnings = rawWarnings.map((warning) => {
@@ -155,8 +155,12 @@ export function createReport(input: ReportInput, i18n: I18nValue): RpmReport {
       : dualConfig.omega2
   const singleCentrifuge = centrifugalForSingle(singleConfig, global.eccentricityMm)
   const dualCentrifuge = centrifugalForDual(dualConfig, global.eccentricityMm)
-  const currentResidualSingle = residualAtTime(single, input.currentTime)
-  const currentResidualDual = residualAtTime(dual, input.currentTime)
+  const endEpsilon = Math.max(1e-6, Math.max(single.dt, dual.dt) * 0.5)
+  const atEnd = input.currentTime >= global.duration - endEpsilon
+  const singleLive = atEnd ? single.finalStats : input.liveStats.single
+  const dualLive = atEnd ? dual.finalStats : input.liveStats.dual
+  const currentResidualSingle = atEnd ? single.finalResidual : residualAtTime(single, input.currentTime)
+  const currentResidualDual = atEnd ? dual.finalResidual : residualAtTime(dual, input.currentTime)
 
   const summary: string[] = [
     t('report.summarySingle', {
@@ -221,9 +225,9 @@ export function createReport(input: ReportInput, i18n: I18nValue): RpmReport {
       },
       atPlayhead: {
         time_s: input.currentTime,
-        coverage_pct: input.liveStats.single.coverage,
-        maxDwell_s: input.liveStats.single.maxDwell,
-        peakMean: input.liveStats.single.peakMean,
+        coverage_pct: singleLive.coverage,
+        maxDwell_s: singleLive.maxDwell,
+        peakMean: singleLive.peakMean,
         residual_g: currentResidualSingle,
       },
     },
@@ -250,9 +254,9 @@ export function createReport(input: ReportInput, i18n: I18nValue): RpmReport {
       },
       atPlayhead: {
         time_s: input.currentTime,
-        coverage_pct: input.liveStats.dual.coverage,
-        maxDwell_s: input.liveStats.dual.maxDwell,
-        peakMean: input.liveStats.dual.peakMean,
+        coverage_pct: dualLive.coverage,
+        maxDwell_s: dualLive.maxDwell,
+        peakMean: dualLive.peakMean,
         residual_g: currentResidualDual,
       },
     },

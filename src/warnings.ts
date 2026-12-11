@@ -33,9 +33,14 @@ export function buildWarnings(
 ): PhysicsWarning[] {
   const warnings: PhysicsWarning[] = []
   const { global, single: singleCfg, dual: dualCfg } = configs
-  const singleOmegaDeg = ((single.meta.omega ?? 0) * 180) / Math.PI
+  const singleOmegaDeg = (Math.abs(single.meta.omega ?? 0) * 180) / Math.PI
   const dualOmegaMaxDeg =
-    (Math.max(dual.meta.omega1 ?? 0, dual.meta.omega2 ?? 0) * 180) / Math.PI
+    (Math.max(
+      Math.abs(dual.meta.omega1 ?? 0),
+      Math.abs(dual.meta.omega2 ?? 0),
+    ) *
+      180) /
+    Math.PI
   const maxOmegaDeg = Math.max(singleOmegaDeg, dualOmegaMaxDeg)
   const effectiveDt = Math.max(single.dt, dual.dt)
   const stepDeg = maxOmegaDeg * effectiveDt
@@ -133,19 +138,29 @@ export function buildWarnings(
     dualCfg.speedMode === 'ratio'
       ? dualCfg.ratio
       : dualCfg.omega2 / Math.max(dualCfg.omega1, 1e-9)
-  const rational = nearRational(Math.abs(effectiveRatio))
-  if (rational) {
+  const effectiveInnerOmega =
+    dualCfg.speedMode === 'ratio' ? dualCfg.omega1 * effectiveRatio : dualCfg.omega2
+  if (Math.abs(effectiveInnerOmega) < 1e-9) {
     warnings.push({
-      code: 'resonance',
-      severity: 'warning',
-      params: { ratio: effectiveRatio },
+      code: 'zeroInnerRate',
+      severity: 'critical',
+      params: {},
     })
   } else {
-    warnings.push({
-      code: 'quasiPeriodic',
-      severity: 'info',
-      params: { ratio: effectiveRatio },
-    })
+    const rational = nearRational(Math.abs(effectiveRatio))
+    if (rational) {
+      warnings.push({
+        code: 'resonance',
+        severity: 'warning',
+        params: { ratio: effectiveRatio },
+      })
+    } else {
+      warnings.push({
+        code: 'quasiPeriodic',
+        severity: 'info',
+        params: { ratio: effectiveRatio },
+      })
+    }
   }
 
   if (dual.finalStats.coverage < 25) {

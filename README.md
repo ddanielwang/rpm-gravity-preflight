@@ -102,6 +102,7 @@ RPM Gravity Preflight 是一个完全运行在浏览器中的实验前预测与�
 - **Fixed heat scale**: normalization uses the full-run peak, so colours deepen monotonically instead of jumping when the current maximum changes.
 - **Live diagnostics**: neighborhood coverage, maximum local dwell, peak-to-mean ratio, residual gravity `|ḡ(t)|`, accumulated turns, arc per sample and centrifugal acceleration.
 - **Convergence chart**: a single SVG compares single- and dual-axis residual gravity and highlights the current playhead.
+- **Integrated principles guide**: a top-bar Guide opens bilingual tabs for plain-language Principles & Algorithms and the coordinate/physics reference.
 - **Physics and sampling warnings**: centrifugal acceleration, single-axis residual, partial arcs, post-sweep hold, rational resonance, insufficient coverage and pole accumulation.
 - **Reproducible presets**: 1/4 turn, 3/4 turn, full turn, 1:1 closed loop, 1:√2, 1800 s dense coverage and a high-speed centrifuge check.
 - **Complete bilingual UI**: every label, 3D HUD, colourbar, chart, warning, modal, preset and exported report follows the selected language in real time.
@@ -122,6 +123,7 @@ RPM Gravity Preflight 是一个完全运行在浏览器中的实验前预测与�
 - **固定色标**：热力归一化使用全程峰值，播放时颜色只会持续加深，不会因为当前最大值变化而回跳。
 - **实时诊断**：邻域覆盖率、最大局部停留、峰值/均值比、残余重力 `|ḡ(t)|`、累计圈数、采样弧长与离心加速度。
 - **收敛折线图**：同一张 SVG 图比较单轴与双轴时间平均残余重力，并高亮当前播放头。
+- **整合式原理说明**：顶栏“原理与说明”提供“原理与算法 / 坐标规则”两个双语标签页。
 - **物理与采样提示**：离心加速度、单轴残余、部分圆弧、扫描后保持、速比共振、覆盖不足与极点累积等。
 - **可复现预设**：1/4 圈、3/4 圈、整圈、1:1 闭环、1:√2、1800 s 长时覆盖与高转速离心检查。
 - **完整中英双语**：所有标签、3D HUD、色标、图表、警示、弹窗、预设与导出报告都随语言实时切换。
@@ -444,6 +446,8 @@ Diagnostics:
 |ḡ(t)| = || (1/N) Σ g_body(t_i) ||
 ```
 
+This is the magnitude of the finite-window vector mean, not the average of magnitudes. It need not decrease monotonically: a single-axis schedule that completes whole turns can cancel almost exactly; a closed rational dual loop can have a non-zero centroid; and a quasi-periodic dual schedule may still be in an incomplete phase window. A dual value larger than single is therefore a geometric/finite-time effect, not automatically a bug. A post-target single-axis hold is included in the average.
+
 Centrifugal and sampling estimates:
 
 ```text
@@ -453,7 +457,7 @@ a_c = r · ω_eff²
 max arc per sample = ω_max · Δt
 ```
 
-Above 2° per sample the UI raises a sampling note; above 5° it raises a critical sampling warning. Centrifugal acceleration triggers graduated notes around 3 mg, 30 mg and 100 mg.
+Above 2° per sample the UI raises a sampling note; above 5° it raises a critical sampling warning. Centrifugal acceleration triggers graduated notes around 3 mg, 30 mg and 100 mg. The centrifugal value is an active-spin order-of-magnitude estimate; during a stationary hold the instantaneous value is zero.
 
 Pole dwell is higher because latitude-circle radius contracts with `sin θ`; uniform sampling covers less physical area near the poles. This is a geometric effect, not random noise.
 
@@ -498,6 +502,8 @@ weight = (1 − (1 − cos d) / (1 − cos R_n))²
 |ḡ(t)| = || (1/N) Σ g_body(t_i) ||
 ```
 
+这是有限时间窗口内矢量平均的模长，不是标量模长的平均。它不保证单调下降：单轴完成整数圈时可能几乎精确抵消；有理数双轴闭环的几何质心可能不为零；无理数双轴也可能尚未完成相位遍历。因此“双轴高于单轴”可能是几何/有限时长效应，不应直接判定为程序错误。单轴到达目标角后的静止保持也会计入平均。
+
 离心与采样估算：
 
 ```text
@@ -507,7 +513,7 @@ a_c = r · ω_eff²
 每步最大弧长 = ω_max · Δt
 ```
 
-每步弧长超过 2° 时触发采样提示，超过 5° 时触发关键采样警示。离心加速度在 3 mg、30 mg、100 mg 等级别触发不同严重程度提示。
+每步弧长超过 2° 时触发采样提示，超过 5° 时触发关键采样警示。离心加速度在 3 mg、30 mg、100 mg 等级别触发不同严重程度提示；它是转动阶段的量级估算，静止保持阶段的瞬时值为 0。
 
 极点停留更高，是因为纬线半径随 `sin θ` 收缩；均匀采样在极点附近覆盖的球面面积更小。这是球面几何效应，不是随机噪声。
 
@@ -789,10 +795,12 @@ Shortcuts are ignored inside inputs, text areas, selects and editable content. C
 
 Performed checks:
 
-- `npm run build`: TypeScript type-check and Vite production build pass.
-- Browser smoke tests: Chrome 158 headless at 1440 × 857 and 390 × 844.
-- Verified: live language switching, coordinate modal, six views, three stage modes, preset application, layer toggles, timeline scrubbing, speed changes, play/pause/replay and JSON/TXT export.
+- `npx tsc --noEmit`: pass.
+- `npm run build`: Vite production build passes (the only warning is a non-blocking >500 kB Three.js chunk).
+- Browser smoke tests: Chrome 158 headless at 1440 × 857 and 390 × 844, including the bilingual principles/coordinate guide.
+- Verified: live language switching, guide modal (principles + coordinates), six views, three stage modes, preset application, layer toggles, timeline scrubbing, speed changes, play/pause/replay and JSON/TXT export.
 - Browser console: 0 runtime exceptions, 0 console errors, 0 missing-i18n warnings.
+- Numerical audit: prefix residual vs direct Float32 trajectory recomputation agrees to 0; full heat vs snapshot/incremental restore agrees to 0 max absolute difference on both default and 1800 s runs; end-of-run live diagnostics equal final statistics; hidden-mode heat/statistics continue advancing while the other sphere is expanded.
 - 1800 s / 90,001-sample long run: precompute ~1.1 s; 50× playback ~60 FPS in the test environment.
 - Bilingual JSON and text reports passed parsing and field checks.
 
@@ -802,10 +810,12 @@ This repository does not yet include an automated test suite. Recommended additi
 
 已执行的质量检查：
 
-- `npm run build`：TypeScript 类型检查 + Vite 生产构建通过。
-- 浏览器冒烟测试：Chrome 158 headless，1440 × 857 与 390 × 844 视口。
-- 已验证：中英实时切换、坐标弹窗、六种视角、三种舞台模式、预设应用、图层开关、时间轴拖动、倍速、播放/暂停/重播、JSON/TXT 导出。
+- `npx tsc --noEmit`：通过。
+- `npm run build`：Vite 生产构建通过（仅有 Three.js 单 chunk 超过 500 kB 的非阻塞提示）。
+- 浏览器冒烟测试：Chrome 158 headless，1440 × 857 与 390 × 844 视口，包含中英双语原理/坐标说明弹窗。
+- 已验证：中英实时切换、说明弹窗（原理 + 坐标）、六种视角、三种舞台模式、预设应用、图层开关、时间轴拖动、倍速、播放/暂停/重播、JSON/TXT 导出。
 - 浏览器控制台：0 个运行时异常、0 个 console error、0 个 i18n 缺失键警告。
+- 数值一致性审计：残余重力前缀和与基于 Float32 轨迹的直接重算差值为 0；默认与 1800 s 长时下，全量热力与快照/增量恢复的最大绝对差为 0；终点实时诊断与最终统计一致；单球放大时隐藏模式的热力与统计仍继续推进。
 - 1800 s / 90,001 样本长时预构建约 1.1 s；50× 播放在测试环境约 60 FPS。
 - 双语 JSON 与文本报告均通过解析与字段检查。
 

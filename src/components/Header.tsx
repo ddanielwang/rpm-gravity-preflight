@@ -4,14 +4,14 @@ import { Icon } from './Icon'
 
 interface HeaderProps {
   computing: boolean
-  onOpenCoordinates: () => void
+  onOpenGuide: () => void
   onExportJson: () => void
   onExportText: () => void
 }
 
 function HeaderBase({
   computing,
-  onOpenCoordinates,
+  onOpenGuide,
   onExportJson,
   onExportText,
 }: HeaderProps) {
@@ -43,8 +43,14 @@ function HeaderBase({
       </div>
 
       <nav className="header-actions" aria-label={t('aria.primaryNav')}>
-        <button type="button" className="header-button" onClick={onOpenCoordinates}>
-          <Icon name="grid" size={16} />
+        <button
+          type="button"
+          className="header-button"
+          onClick={onOpenGuide}
+          title={t('header.coordinates')}
+          aria-label={t('aria.openCoordinates')}
+        >
+          <Icon name="info" size={16} />
           <span>{t('header.coordinates')}</span>
         </button>
         <div className="export-group">

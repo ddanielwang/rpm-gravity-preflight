@@ -62,8 +62,8 @@ const HEAT_LUT = buildLut()
 
 const VIEW_DIRECTIONS: Record<ViewPreset, [number, number, number]> = {
   oblique: [3.75, 2.45, 4.25],
-  front: [5.2, 0.55, 1.6],
-  side: [1.6, 0.55, 5.2],
+  front: [1.6, 0.55, 5.2],
+  side: [5.2, 0.55, 1.6],
   north: [0.16, 1, 0.16],
   south: [0.16, -1, 0.16],
 }
@@ -793,10 +793,12 @@ export class RpmScene {
   private loop = () => {
     if (this.disposed) return
     this.raf = requestAnimationFrame(this.loop)
+    // Hidden sphere cards have zero size; keep their heat/stat state advancing
+    // so the shared diagnostics never freeze when one mode is expanded.
+    if (this.sim) this.updateFromTime(this.timeSource())
     if (this.width < 2 || this.height < 2) return
     this.animateCamera()
     this.controls.update()
-    if (this.sim) this.updateFromTime(this.timeSource())
     this.renderer.render(this.scene, this.camera)
   }
 

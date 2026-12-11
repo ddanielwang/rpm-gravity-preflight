@@ -42,16 +42,23 @@ export function AnalysisPanel({
   const { t, num } = useI18n()
   const [showAllWarnings, setShowAllWarnings] = useState(false)
 
-  const singleResidual = residualAtTime(single, currentTime)
-  const dualResidual = residualAtTime(dual, currentTime)
+  // At the exact end of the run, source live cells from the final precomputed
+  // statistics. This removes a one-refresh lag between the timeline and table.
+  const endEpsilon = Math.max(1e-6, Math.max(single.dt, dual.dt) * 0.5)
+  const atEnd = currentTime >= duration - endEpsilon
+  const singleLiveStats = atEnd ? single.finalStats : liveStats.single
+  const dualLiveStats = atEnd ? dual.finalStats : liveStats.dual
+  const singleResidual = atEnd ? single.finalResidual : residualAtTime(single, currentTime)
+  const dualResidual = atEnd ? dual.finalResidual : residualAtTime(dual, currentTime)
   const singleCentrifuge = centrifugalForSingle(singleConfig, global.eccentricityMm)
   const dualCentrifuge = centrifugalForDual(dualConfig, global.eccentricityMm)
+  const dualResidualAboveSingle = dual.finalResidual > single.finalResidual + 5e-4
 
   const maxOmegaDeg =
     (Math.max(
-      single.meta.omega ?? 0,
-      dual.meta.omega1 ?? 0,
-      dual.meta.omega2 ?? 0,
+      Math.abs(single.meta.omega ?? 0),
+      Math.abs(dual.meta.omega1 ?? 0),
+      Math.abs(dual.meta.omega2 ?? 0),
     ) *
       180) /
     Math.PI
@@ -183,11 +190,11 @@ export function AnalysisPanel({
                 <InfoTip text={t('analysis.metricHelpCoverage')} />
               </div>
               <div className="metric-cell single-col">
-                <strong>{num(liveStats.single.coverage, 1)}%</strong>
+                <strong>{num(singleLiveStats.coverage, 1)}%</strong>
                 {finalValue(`${num(single.finalStats.coverage, 1)}%`)}
               </div>
               <div className="metric-cell dual-col">
-                <strong>{num(liveStats.dual.coverage, 1)}%</strong>
+                <strong>{num(dualLiveStats.coverage, 1)}%</strong>
                 {finalValue(`${num(dual.finalStats.coverage, 1)}%`)}
               </div>
             </div>
@@ -199,13 +206,13 @@ export function AnalysisPanel({
               </div>
               <div className="metric-cell single-col">
                 <strong>
-                  {num(liveStats.single.maxDwell, 2)} <small>s</small>
+                  {num(singleLiveStats.maxDwell, 2)} <small>s</small>
                 </strong>
                 {finalValue(`${num(single.finalStats.maxDwell, 2)} s`)}
               </div>
               <div className="metric-cell dual-col">
                 <strong>
-                  {num(liveStats.dual.maxDwell, 2)} <small>s</small>
+                  {num(dualLiveStats.maxDwell, 2)} <small>s</small>
                 </strong>
                 {finalValue(`${num(dual.finalStats.maxDwell, 2)} s`)}
               </div>
@@ -217,11 +224,11 @@ export function AnalysisPanel({
                 <InfoTip text={t('analysis.metricHelpPeak')} />
               </div>
               <div className="metric-cell single-col">
-                <strong>{num(liveStats.single.peakMean, 2)}×</strong>
+                <strong>{num(singleLiveStats.peakMean, 2)}×</strong>
                 {finalValue(`${num(single.finalStats.peakMean, 2)}×`)}
               </div>
               <div className="metric-cell dual-col">
-                <strong>{num(liveStats.dual.peakMean, 2)}×</strong>
+                <strong>{num(dualLiveStats.peakMean, 2)}×</strong>
                 {finalValue(`${num(dual.finalStats.peakMean, 2)}×`)}
               </div>
             </div>
@@ -248,7 +255,10 @@ export function AnalysisPanel({
 
           <div className="micro-stats">
             <div className="micro-stat">
-              <span>{t('analysis.centrifuge')}</span>
+              <span>
+                {t('analysis.centrifuge')}
+                <InfoTip text={t('analysis.centrifugeHelp')} />
+              </span>
               <div className="micro-pair">
                 <span className="single-dot" />
                 <strong>{num(singleCentrifuge * 1000, 2)} mg</strong>
@@ -302,6 +312,21 @@ export function AnalysisPanel({
             duration={duration}
             currentTime={currentTime}
           />
+          <div className="chart-note">
+            <Icon name="info" size={13} />
+            <p>{t('analysis.chartFiniteNote')}</p>
+          </div>
+          {dualResidualAboveSingle ? (
+            <div className="chart-note warning">
+              <Icon name="info" size={13} />
+              <p>
+                {t('analysis.dualHigherNote', {
+                  dual: num(dual.finalResidual, 3),
+                  single: num(single.finalResidual, 3),
+                })}
+              </p>
+            </div>
+          ) : null}
         </section>
 
         <Collapsible

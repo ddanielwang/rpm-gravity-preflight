@@ -304,13 +304,18 @@ export function buildSingleSimulation(input: BuildInput): SimulationData {
     positions[off] = g[0]
     positions[off + 1] = g[1]
     positions[off + 2] = g[2]
-    sx += g[0]
-    sy += g[1]
-    sz += g[2]
+    // Use the stored Float32 trajectory for every derived quantity. This makes
+    // full-run heat, snapshots and incremental scene replay use identical inputs.
+    const gx = positions[off]
+    const gy = positions[off + 1]
+    const gz = positions[off + 2]
+    sx += gx
+    sy += gy
+    sz += gz
     prefix[off] = sx
     prefix[off + 1] = sy
     prefix[off + 2] = sz
-    kernel.deposit(heat, g[0], g[1], g[2], dt)
+    kernel.deposit(heat, gx, gy, gz, dt)
 
     if ((i + 1) % stride === 0 || i === n - 1) {
       if (lastSnapshotIndex !== i) {
@@ -360,9 +365,10 @@ export function buildDualSimulation(input: BuildInput): SimulationData {
   const stride = Math.max(1, Math.ceil(n / SNAPSHOT_TARGET))
   const omega1 = Math.max(1e-6, cfg.omega1)
   const signedRatio =
-    Math.sign(cfg.ratio || 1) * Math.max(1e-5, Math.abs(cfg.ratio))
-  const omega2 =
-    cfg.speedMode === 'ratio' ? cfg.omega1 * signedRatio : cfg.omega2
+    cfg.ratio === 0
+      ? 0
+      : Math.sign(cfg.ratio) * Math.max(1e-5, Math.abs(cfg.ratio))
+  const omega2 = cfg.speedMode === 'ratio' ? omega1 * signedRatio : cfg.omega2
   let sx = 0
   let sy = 0
   let sz = 0
@@ -376,13 +382,17 @@ export function buildDualSimulation(input: BuildInput): SimulationData {
     positions[off] = g[0]
     positions[off + 1] = g[1]
     positions[off + 2] = g[2]
-    sx += g[0]
-    sy += g[1]
-    sz += g[2]
+    // Derive prefix sums and heat from the exact stored Float32 trajectory.
+    const gx = positions[off]
+    const gy = positions[off + 1]
+    const gz = positions[off + 2]
+    sx += gx
+    sy += gy
+    sz += gz
     prefix[off] = sx
     prefix[off + 1] = sy
     prefix[off + 2] = sz
-    kernel.deposit(heat, g[0], g[1], g[2], dt)
+    kernel.deposit(heat, gx, gy, gz, dt)
 
     if ((i + 1) % stride === 0 || i === n - 1) {
       if (lastSnapshotIndex !== i) {

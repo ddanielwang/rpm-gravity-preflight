@@ -62,7 +62,7 @@ export default function App() {
   const [view, setView] = useState<ViewPreset>('oblique')
   const [layers, setLayers] = useState<LayerState>(INITIAL_LAYERS)
   const [liveStats, setLiveStats] = useState({ single: ZERO_STATS, dual: ZERO_STATS })
-  const [coordinateOpen, setCoordinateOpen] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(false)
   const [toast, setToast] = useState<ToastMessage | null>(null)
 
   const timeRef = useRef(0)
@@ -71,6 +71,11 @@ export default function App() {
   const durationRef = useRef(globalCfg.duration)
   const pendingPlayRef = useRef(true)
   const hasBuiltRef = useRef(false)
+
+  // Keep all visible timelines bound to the data currently on screen. During a
+  // debounced rebuild this remains the previous duration, avoiding a chart or
+  // scrubbing range that mixes new parameters with old simulation data.
+  const dataDuration = sims?.single.duration ?? globalCfg.duration
 
   const showToast = useCallback((text: string, tone: 'success' | 'error' = 'success') => {
     setToast({ id: Date.now(), text, tone })
@@ -95,8 +100,8 @@ export default function App() {
   }, [speed])
 
   useEffect(() => {
-    durationRef.current = globalCfg.duration
-  }, [globalCfg.duration])
+    durationRef.current = dataDuration
+  }, [dataDuration])
 
   // Rebuild precomputed paths and heat snapshots when physics inputs change.
   useEffect(() => {
@@ -120,6 +125,7 @@ export default function App() {
         })
         const buildMs = performance.now() - started
         setSims({ single, dual, buildMs })
+        durationRef.current = single.duration
         setLiveStats({ single: ZERO_STATS, dual: ZERO_STATS })
         timeRef.current = 0
         setCurrentTime(0)
@@ -364,7 +370,7 @@ export default function App() {
 
       <Header
         computing={computing}
-        onOpenCoordinates={() => setCoordinateOpen(true)}
+        onOpenGuide={() => setGuideOpen(true)}
         onExportJson={() => handleExport('json')}
         onExportText={() => handleExport('text')}
       />
@@ -389,7 +395,7 @@ export default function App() {
         <Stage
           single={sims?.single ?? null}
           dual={sims?.dual ?? null}
-          duration={globalCfg.duration}
+          duration={dataDuration}
           currentTime={currentTime}
           timeRef={timeRef}
           playing={playing}
@@ -418,7 +424,7 @@ export default function App() {
             singleConfig={singleCfg}
             dualConfig={dualCfg}
             currentTime={currentTime}
-            duration={globalCfg.duration}
+            duration={dataDuration}
             liveStats={liveStats}
             computing={computing}
             onExportJson={() => handleExport('json')}
@@ -458,11 +464,11 @@ export default function App() {
         </span>
         <span className="footer-center">{t('footer.shortcuts')}</span>
         <span className="footer-right">
-          RPM / SO(3) · {num(globalCfg.duration, 0)} s · {num(sampleCount, 0)} {t('common.samples')}
+          RPM / SO(3) · {num(dataDuration, 0)} s · {num(sampleCount, 0)} {t('common.samples')}
         </span>
       </footer>
 
-      <CoordinateModal open={coordinateOpen} onClose={() => setCoordinateOpen(false)} />
+      <CoordinateModal open={guideOpen} onClose={() => setGuideOpen(false)} />
 
       {toast ? (
         <div className={`toast ${toast.tone}`} role="status" aria-live="polite">

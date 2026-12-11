@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MutableRefObject } from 'react'
+import { useCallback, useEffect, useRef, type MutableRefObject } from 'react'
 import { useI18n } from '../i18n'
 import { turnsAtTime, type SimulationData } from '../physics/simulation'
 import type { RpmScene } from '../three/RpmScene'
@@ -68,15 +68,41 @@ export function Stage({
   const dualSceneRef = useRef<RpmScene | null>(null)
   const wasPlayingRef = useRef(false)
 
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      onLiveStats({
-        single: singleSceneRef.current?.getStats() ?? ZERO_STATS,
-        dual: dualSceneRef.current?.getStats() ?? ZERO_STATS,
-      })
-    }, 240)
-    return () => window.clearInterval(timer)
+  const publishStats = useCallback(() => {
+    onLiveStats({
+      single: singleSceneRef.current?.getStats() ?? ZERO_STATS,
+      dual: dualSceneRef.current?.getStats() ?? ZERO_STATS,
+    })
   }, [onLiveStats])
+
+  useEffect(() => {
+    const timer = window.setInterval(publishStats, 240)
+    return () => window.clearInterval(timer)
+  }, [publishStats])
+
+  // A rebuilt simulation resets the heat grid; publish its true initial stats
+  // promptly even when the new run auto-plays immediately.
+  useEffect(() => {
+    if (!single && !dual) return
+    const immediate = window.setTimeout(publishStats, 0)
+    const settled = window.setTimeout(publishStats, 90)
+    return () => {
+      window.clearTimeout(immediate)
+      window.clearTimeout(settled)
+    }
+  }, [single, dual, publishStats])
+
+  // Paused seeks and the end-of-run state need a prompt UI refresh instead of
+  // waiting for the next low-frequency interval.
+  useEffect(() => {
+    if (playing) return
+    const immediate = window.setTimeout(publishStats, 0)
+    const settled = window.setTimeout(publishStats, 90)
+    return () => {
+      window.clearTimeout(immediate)
+      window.clearTimeout(settled)
+    }
+  }, [currentTime, playing, publishStats])
 
   const progress = duration > 0 ? (currentTime / duration) * 100 : 0
   const progressStyle = { '--progress': `${Math.min(100, Math.max(0, progress))}%` } as React.CSSProperties

@@ -2142,6 +2142,36 @@ button:disabled {
   width: 100%;
   margin-top: 2px;
 }
+
+.chart-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 7px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(93, 216, 202, 0.13);
+  background: rgba(93, 216, 202, 0.045);
+  color: var(--muted);
+}
+.chart-note svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--teal);
+  opacity: 0.8;
+}
+.chart-note p {
+  margin: 0;
+  font-size: 8.5px;
+  line-height: 1.45;
+}
+.chart-note.warning {
+  border-color: rgba(255, 180, 93, 0.2);
+  background: rgba(255, 180, 93, 0.05);
+}
+.chart-note.warning svg {
+  color: var(--amber);
+}
 .chart-svg {
   display: block;
   width: 100%;
@@ -2593,6 +2623,97 @@ button:disabled {
   color: var(--text);
   border-color: var(--line-strong);
 }
+
+.guide-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(8, 14, 21, 0.4);
+}
+.guide-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 10px 9px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 550;
+  transition: 140ms ease;
+}
+.guide-tab:hover {
+  color: var(--text);
+}
+.guide-tab.active {
+  border-bottom-color: var(--amber);
+  color: var(--amber);
+}
+.guide-tab svg {
+  opacity: 0.8;
+}
+.guide-body {
+  padding-top: 14px;
+}
+.guide-intro {
+  margin: 0 0 11px;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.55;
+  max-width: 70ch;
+}
+.principle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.principle-card {
+  min-width: 0;
+  padding: 11px 12px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.018);
+}
+.principle-card:last-child {
+  grid-column: span 2;
+}
+.principle-card h3 {
+  margin: 0 0 7px;
+  color: var(--amber);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+}
+.principle-block {
+  margin-top: 6px;
+}
+.principle-label {
+  display: block;
+  margin-bottom: 1px;
+  color: var(--teal);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.principle-block p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10.2px;
+  line-height: 1.6;
+}
+.principle-formula {
+  margin-top: 8px;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+}
 .modal-body {
   overflow-y: auto;
   padding: 18px 20px;
@@ -2786,6 +2907,15 @@ button:disabled {
 }
 
 @media (max-width: 860px) {
+  .principle-grid {
+    grid-template-columns: 1fr;
+  }
+  .principle-card:last-child {
+    grid-column: auto;
+  }
+  .guide-tabs {
+    padding-inline: 13px;
+  }
   .app {
     padding: 10px 10px 8px;
   }
@@ -2957,6 +3087,9 @@ button:disabled {
     flex-direction: column;
     align-items: flex-end;
     gap: 3px;
+  }
+  .chart-note p {
+    font-size: 8px;
   }
   .modal-head h2 {
     font-size: 17px;
